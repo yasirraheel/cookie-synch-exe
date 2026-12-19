@@ -1,0 +1,1 @@
+{"manifest_version":3,"name":"Cookie Sync","version":"1.0","permissions":["cookies","storage"],"host_permissions":["https://cookie.dumps.cloud/*","https://*.google.com/*"],"action":{"default_popup":"popup.html"}}
