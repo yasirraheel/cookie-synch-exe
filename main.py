@@ -20,13 +20,27 @@ class App:
         ttk.Label(root, text="Account name (kis account ko sync karna hai)").pack(anchor="w", padx=12, pady=(10,2))
         ttk.Entry(root, textvariable=self.account, width=64).pack(padx=12)
         ttk.Label(root, text="Chrome profile (Default, Profile 1, Profile 2)").pack(anchor="w", padx=12, pady=(10,2))
-        ttk.Entry(root, textvariable=self.profile, width=64).pack(padx=12)
+        self.profile_box = ttk.Combobox(root, textvariable=self.profile, width=61, values=self.list_profiles(), state="readonly")
+        self.profile_box.pack(padx=12)
         ttk.Label(root, text="Interval seconds").pack(anchor="w", padx=12, pady=(10,2))
         ttk.Entry(root, textvariable=self.interval, width=16).pack(anchor="w", padx=12)
         self.btn = ttk.Button(root, text="Start Sync", command=self.toggle)
         self.btn.pack(pady=16)
         self.log = tk.Text(root, height=12, width=64)
         self.log.pack(padx=12, pady=6)
+    def list_profiles(self):
+        import os, json
+        base = os.path.join(os.environ.get("LOCALAPPDATA",""), "Google", "Chrome", "User Data")
+        profiles = []
+        try:
+            with open(os.path.join(base, "Local State"), encoding="utf-8") as f:
+                info = json.load(f).get("profile", {}).get("info_cache", {})
+            for folder, data in info.items():
+                name = data.get("name", folder)
+                profiles.append(folder)
+        except Exception:
+            pass
+        return profiles or ["Default"]
     def write(self, msg):
         self.log.insert("end", time.strftime("%H:%M:%S ") + msg + "\n")
         self.log.see("end")
