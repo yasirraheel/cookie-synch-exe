@@ -14,7 +14,7 @@ class App:
         self.server = tk.StringVar(value="https://cookie.dumps.cloud/index.php")
         self.account = tk.StringVar(value="main")
         self.profile = tk.StringVar(value="Default")
-        self.token = tk.StringVar(value="CHANGE_THIS_TOKEN")
+        self.token = tk.StringVar(value="14b50bc18c2b2da6447fb22ead16ac2a")
         self.interval = tk.IntVar(value=120)
         self.running = False
         ttk.Label(root, text="Account name (kis account ko sync karna hai)").pack(anchor="w", padx=12, pady=(10,2))
