@@ -11,7 +11,7 @@ class App:
         self.root = root
         root.title("Cookie Sync - Team Hifsa")
         root.geometry("520x420")
-        self.server = tk.StringVar(value="https://dumps.cloud/cookie-sync/index.php")
+        self.server = tk.StringVar(value="https://cookie.dumps.cloud/index.php")
         self.account = tk.StringVar(value="main")
         self.token = tk.StringVar()
         self.interval = tk.IntVar(value=120)
