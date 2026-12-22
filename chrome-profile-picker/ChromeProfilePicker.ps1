@@ -1,4 +1,4 @@
-# Chrome Profile Picker v8 - 22 Dec 2026
+# Chrome Profile Picker v9 - 22 Dec 2026
 # HD DPI aware UI, profile edit (name, subscription, status, note)
 
 # --- DPI awareness so the UI stays sharp ---
@@ -19,6 +19,9 @@ public class DpiHelper {
 Add-Type -AssemblyName System.Windows.Forms
 Add-Type -AssemblyName System.Drawing
 Add-Type -AssemblyName System.Security
+Add-Type -AssemblyName PresentationFramework
+Add-Type -AssemblyName WindowsBase
+Add-Type -AssemblyName WindowsFormsIntegration
 [System.Windows.Forms.Application]::EnableVisualStyles()
 [System.Windows.Forms.Application]::SetCompatibleTextRenderingDefault($false)
 
@@ -242,6 +245,33 @@ function Set-ChromeProfileName($folder, $newName) {
     return $changed
 }
 
+
+# Spell-checked input (WPF TextBox hosted in WinForms): red squiggle on
+# wrong spelling, right click for suggestions. Language en-US.
+function New-SpellInput($parent, $x, $y, $w, $h, $multiline, $isCombo) {
+    $hostCtl = New-Object System.Windows.Forms.Integration.ElementHost
+    $hostCtl.Location = New-Object System.Drawing.Point($x, $y)
+    $hostCtl.Size = New-Object System.Drawing.Size($w, $h)
+    if ($isCombo) {
+        $box = New-Object System.Windows.Controls.ComboBox
+        $box.IsEditable = $true
+    } else {
+        $box = New-Object System.Windows.Controls.TextBox
+        if ($multiline) {
+            $box.AcceptsReturn = $true
+            $box.TextWrapping = [System.Windows.TextWrapping]::Wrap
+            $box.VerticalScrollBarVisibility = [System.Windows.Controls.ScrollBarVisibility]::Auto
+        }
+    }
+    $box.FontFamily = New-Object System.Windows.Media.FontFamily("Segoe UI")
+    $box.FontSize = 14
+    $box.Language = [System.Windows.Markup.XmlLanguage]::GetLanguage("en-US")
+    [System.Windows.Controls.SpellCheck]::SetIsEnabled($box, $true)
+    $hostCtl.Child = $box
+    $parent.Controls.Add($hostCtl)
+    return [PSCustomObject]@{ Box = $box; Host = $hostCtl }
+}
+
 # ---------------- UI ----------------
 $bg = [System.Drawing.Color]::FromArgb(245, 247, 250)
 $accent = [System.Drawing.Color]::FromArgb(26, 115, 232)
@@ -272,11 +302,8 @@ $subtitle.Location = New-Object System.Drawing.Point(20, 48)
 $subtitle.AutoSize = $true
 $form.Controls.Add($subtitle)
 
-$search = New-Object System.Windows.Forms.TextBox
-$search.Location = New-Object System.Drawing.Point(18, 78)
-$search.Size = New-Object System.Drawing.Size(430, 30)
-$search.Font = New-Object System.Drawing.Font("Segoe UI", 11)
-$form.Controls.Add($search)
+$searchInput = New-SpellInput $form 18 78 430 30 $false $false
+$search = $searchInput.Box
 
 $searchHint = New-Object System.Windows.Forms.Label
 $searchHint.Text = "Search: email, name, subscription, note..."
@@ -388,34 +415,22 @@ $selInfo.Size = New-Object System.Drawing.Size(348, 38)
 $panel.Controls.Add($selInfo)
 
 Add-PanelLabel "Profile Name" 84 | Out-Null
-$nameBox = New-Object System.Windows.Forms.TextBox
-$nameBox.Location = New-Object System.Drawing.Point(16, 106)
-$nameBox.Size = New-Object System.Drawing.Size(348, 30)
-$panel.Controls.Add($nameBox)
+$nameInput = New-SpellInput $panel 16 106 348 30 $false $false
+$nameBox = $nameInput.Box
 
 Add-PanelLabel "Subscription (type your own)" 144 | Out-Null
-$subBox = New-Object System.Windows.Forms.ComboBox
-$subBox.Location = New-Object System.Drawing.Point(16, 166)
-$subBox.Size = New-Object System.Drawing.Size(348, 30)
-$subBox.DropDownStyle = [System.Windows.Forms.ComboBoxStyle]::DropDown
+$subInput = New-SpellInput $panel 16 166 348 30 $false $true
+$subBox = $subInput.Box
 $script:Options.Subscriptions | ForEach-Object { [void]$subBox.Items.Add($_) }
-$panel.Controls.Add($subBox)
 
 Add-PanelLabel "Status / Mark" 204 | Out-Null
-$statusBox = New-Object System.Windows.Forms.ComboBox
-$statusBox.Location = New-Object System.Drawing.Point(16, 226)
-$statusBox.Size = New-Object System.Drawing.Size(348, 30)
-$statusBox.DropDownStyle = [System.Windows.Forms.ComboBoxStyle]::DropDown
+$statusInput = New-SpellInput $panel 16 226 348 30 $false $true
+$statusBox = $statusInput.Box
 $script:Options.Statuses | ForEach-Object { [void]$statusBox.Items.Add($_) }
-$panel.Controls.Add($statusBox)
 
 Add-PanelLabel "Note / Review" 264 | Out-Null
-$noteBox = New-Object System.Windows.Forms.TextBox
-$noteBox.Location = New-Object System.Drawing.Point(16, 286)
-$noteBox.Size = New-Object System.Drawing.Size(348, 52)
-$noteBox.Multiline = $true
-$noteBox.ScrollBars = [System.Windows.Forms.ScrollBars]::Vertical
-$panel.Controls.Add($noteBox)
+$noteInput = New-SpellInput $panel 16 286 348 52 $true $false
+$noteBox = $noteInput.Box
 
 Add-PanelLabel "Password" 346 | Out-Null
 $passBox = New-Object System.Windows.Forms.TextBox
@@ -433,18 +448,12 @@ $copyPassBtn.Font = New-Object System.Drawing.Font("Segoe UI", 9.5)
 $panel.Controls.Add($copyPassBtn)
 
 Add-PanelLabel "Authenticator / 2FA Secret" 406 | Out-Null
-$authBox = New-Object System.Windows.Forms.TextBox
-$authBox.Location = New-Object System.Drawing.Point(16, 428)
-$authBox.Size = New-Object System.Drawing.Size(348, 30)
-$panel.Controls.Add($authBox)
+$authInput = New-SpellInput $panel 16 428 348 30 $false $false
+$authBox = $authInput.Box
 
 Add-PanelLabel "Backup Codes" 466 | Out-Null
-$backupBox = New-Object System.Windows.Forms.TextBox
-$backupBox.Location = New-Object System.Drawing.Point(16, 488)
-$backupBox.Size = New-Object System.Drawing.Size(348, 56)
-$backupBox.Multiline = $true
-$backupBox.ScrollBars = [System.Windows.Forms.ScrollBars]::Vertical
-$panel.Controls.Add($backupBox)
+$backupInput = New-SpellInput $panel 16 488 348 56 $true $false
+$backupBox = $backupInput.Box
 
 $saveBtn = New-Button "Save" 16 558 348 $true
 $saveBtn.Size = New-Object System.Drawing.Size(348, 40)
@@ -458,7 +467,7 @@ $panelHint.Size = New-Object System.Drawing.Size(348, 36)
 $panel.Controls.Add($panelHint)
 
 
-foreach ($ctl in @($nameBox, $subBox, $statusBox, $noteBox, $authBox, $backupBox, $saveBtn, $selInfo, $panelHint)) {
+foreach ($ctl in @($nameInput.Host, $subInput.Host, $statusInput.Host, $noteInput.Host, $authInput.Host, $backupInput.Host, $saveBtn, $selInfo, $panelHint)) {
     $ctl.Anchor = "Top,Left,Right"
 }
 $showPassBtn.Anchor = "Top,Right"
@@ -658,7 +667,12 @@ function Apply-Theme {
             $ctl.BackColor = $surfaceAlt; $ctl.ForeColor = $text
         }
     }
-    $search.BackColor = $surface; $search.ForeColor = $text
+    $wpfBg = New-Object System.Windows.Media.SolidColorBrush([System.Windows.Media.Color]::FromArgb($surfaceAlt.A, $surfaceAlt.R, $surfaceAlt.G, $surfaceAlt.B))
+    $wpfFg = New-Object System.Windows.Media.SolidColorBrush([System.Windows.Media.Color]::FromArgb($text.A, $text.R, $text.G, $text.B))
+    foreach ($wb in @($search, $nameBox, $subBox, $statusBox, $noteBox, $authBox, $backupBox)) {
+        $wb.Background = $wpfBg; $wb.Foreground = $wpfFg
+        $wb.CaretBrush = $wpfFg
+    }
     foreach ($b in @($refreshBtn, $themeBtn, $showPassBtn, $copyPassBtn)) {
         $b.BackColor = $surface; $b.ForeColor = $text; $b.FlatAppearance.BorderColor = $border
     }
