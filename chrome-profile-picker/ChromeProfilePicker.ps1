@@ -1,4 +1,4 @@
-# Chrome Profile Picker v14 - 22 Dec 2026
+# Chrome Profile Picker v15 - 22 Dec 2026
 # HD DPI aware UI, profile edit (name, subscription, status, note)
 
 # --- DPI awareness so the UI stays sharp ---
@@ -388,7 +388,7 @@ $form.Controls.Add($grid)
 $panel = New-Object System.Windows.Forms.Panel
 $panel.Location = New-Object System.Drawing.Point(916, 120)
 $panel.Size = New-Object System.Drawing.Size(380, 620)
-$panel.AutoScroll = $false
+$panel.AutoScroll = $true
 $panel.Anchor = "Top,Bottom,Right"
 $panel.BackColor = [System.Drawing.Color]::White
 $panel.BorderStyle = [System.Windows.Forms.BorderStyle]::FixedSingle
@@ -433,7 +433,7 @@ Add-PanelLabel "Note / Review" 264 | Out-Null
 $noteInput = New-SpellInput $panel 16 286 348 52 $true $false
 $noteBox = $noteInput.Box
 
-Add-PanelLabel "Password" 346 | Out-Null
+$passLabel = Add-PanelLabel "Password" 346
 $passBox = New-Object System.Windows.Forms.TextBox
 $passBox.Location = New-Object System.Drawing.Point(16, 368)
 $passBox.Size = New-Object System.Drawing.Size(196, 30)
@@ -448,11 +448,11 @@ $copyPassBtn.Size = New-Object System.Drawing.Size(68, 30)
 $copyPassBtn.Font = New-Object System.Drawing.Font("Segoe UI", 9.5)
 $panel.Controls.Add($copyPassBtn)
 
-Add-PanelLabel "Authenticator / 2FA Secret" 406 | Out-Null
+$authLabel = Add-PanelLabel "Authenticator / 2FA Secret" 406
 $authInput = New-SpellInput $panel 16 428 348 30 $false $false
 $authBox = $authInput.Box
 
-Add-PanelLabel "Backup Codes" 466 | Out-Null
+$backupLabel = Add-PanelLabel "Backup Codes" 466
 $backupInput = New-SpellInput $panel 16 488 348 56 $true $false
 $backupBox = $backupInput.Box
 
@@ -560,6 +560,7 @@ function Update-EditPanel {
     $showPassBtn.Text = "Show"
     $authBox.Text = Unprotect-Text $p.AuthEnc
     $backupBox.Text = Unprotect-Text $p.BackupEnc
+    Layout-Panel
 }
 
 function Open-Selected {
@@ -662,6 +663,41 @@ function Show-Toast($message) {
     $toastTimer.Stop(); $toastTimer.Start()
     $statusLabel.Text = $message
 }
+
+
+# Note and Backup boxes grow with text so the full text stays visible.
+function Get-BoxHeight($text, $minH) {
+    if (-not $text) { return $minH }
+    $lines = 0
+    foreach ($line in ($text -split "`n")) {
+        $lines += [Math]::Max(1, [Math]::Ceiling($line.Length / 42))
+    }
+    $h = 14 + ($lines * 20)
+    if ($h -lt $minH) { $h = $minH }
+    if ($h -gt 180) { $h = 180 }
+    return $h
+}
+function Layout-Panel {
+    $noteH = Get-BoxHeight $noteBox.Text 52
+    $noteInput.Host.Height = $noteH
+    $y = 286 + $noteH + 8
+    $passLabel.Location = New-Object System.Drawing.Point(16, $y)
+    $passBox.Location = New-Object System.Drawing.Point(16, ($y + 22))
+    $showPassBtn.Location = New-Object System.Drawing.Point(220, ($y + 22))
+    $copyPassBtn.Location = New-Object System.Drawing.Point(296, ($y + 22))
+    $y = $y + 60
+    $authLabel.Location = New-Object System.Drawing.Point(16, $y)
+    $authInput.Host.Location = New-Object System.Drawing.Point(16, ($y + 22))
+    $y = $y + 60
+    $backupLabel.Location = New-Object System.Drawing.Point(16, $y)
+    $backupH = Get-BoxHeight $backupBox.Text 56
+    $backupInput.Host.Location = New-Object System.Drawing.Point(16, ($y + 22))
+    $backupInput.Host.Height = $backupH
+    $y = $y + 22 + $backupH + 14
+    $saveBtn.Location = New-Object System.Drawing.Point(16, $y)
+}
+$noteBox.Add_TextChanged({ Layout-Panel })
+$backupBox.Add_TextChanged({ Layout-Panel })
 
 function Apply-Theme {
     $darkMode = ($script:Options.Theme -eq "Dark")
