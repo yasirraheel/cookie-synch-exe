@@ -1,4 +1,4 @@
-# Chrome Profile Picker v15 - 22 Dec 2026
+# Chrome Profile Picker v16 - 22 Dec 2026
 # HD DPI aware UI, profile edit (name, subscription, status, note)
 
 # --- DPI awareness so the UI stays sharp ---
@@ -408,6 +408,10 @@ function Add-PanelLabel($text, $y) {
 $panelTitle = Add-PanelLabel "Edit Profile" 14
 $panelTitle.Font = New-Object System.Drawing.Font("Segoe UI", 13, [System.Drawing.FontStyle]::Bold)
 
+$editBtn = New-Button "Edit" 280 12 84 $false
+$editBtn.Size = New-Object System.Drawing.Size(84, 32)
+$editBtn.Anchor = "Top,Right"
+$panel.Controls.Add($editBtn)
 $selInfo = New-Object System.Windows.Forms.Label
 $selInfo.Text = "Select a profile"
 $selInfo.ForeColor = $muted
@@ -561,6 +565,7 @@ function Update-EditPanel {
     $authBox.Text = Unprotect-Text $p.AuthEnc
     $backupBox.Text = Unprotect-Text $p.BackupEnc
     Layout-Panel
+    Set-EditMode $false
 }
 
 function Open-Selected {
@@ -618,6 +623,7 @@ function Save-Selected {
             break
         }
     }
+    Set-EditMode $false
     Show-Toast "Saved: $($p.Email).$chromeMsg"
 }
 
@@ -664,6 +670,29 @@ function Show-Toast($message) {
     $statusLabel.Text = $message
 }
 
+
+
+$script:EditMode = $false
+function Set-EditMode($on) {
+    $script:EditMode = $on
+    foreach ($b in @($nameBox, $noteBox, $authBox, $backupBox)) { $b.IsReadOnly = -not $on }
+    $subBox.IsEnabled = $on
+    $statusBox.IsEnabled = $on
+    $passBox.ReadOnly = -not $on
+    $saveBtn.Enabled = $on
+    $editBtn.Text = if ($on) { "Cancel" } else { "Edit" }
+}
+$editBtn.Add_Click({
+    if ($script:EditMode) {
+        Update-EditPanel
+        Set-EditMode $false
+        Show-Toast "Edit cancelled."
+    } else {
+        Set-EditMode $true
+        Show-Toast "Edit mode on. Change and Save."
+        $nameBox.Focus()
+    }
+})
 
 # Note and Backup boxes grow with text so the full text stays visible.
 function Get-BoxHeight($text, $minH) {
@@ -742,7 +771,7 @@ function Apply-Theme {
         $comboFg = New-Object System.Windows.Media.SolidColorBrush([System.Windows.Media.Color]::FromArgb(255, 32, 33, 36))
         $subBox.Foreground = $comboFg; $statusBox.Foreground = $comboFg
     }
-    foreach ($b in @($refreshBtn, $themeBtn, $showPassBtn, $copyPassBtn)) {
+    foreach ($b in @($refreshBtn, $themeBtn, $showPassBtn, $copyPassBtn, $editBtn)) {
         $b.BackColor = $surface; $b.ForeColor = $text; $b.FlatAppearance.BorderColor = $border
     }
     $grid.BackgroundColor = $surface
