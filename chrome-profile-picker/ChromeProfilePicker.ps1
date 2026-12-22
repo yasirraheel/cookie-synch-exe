@@ -1,4 +1,4 @@
-# Chrome Profile Picker v13 - 22 Dec 2026
+# Chrome Profile Picker v14 - 22 Dec 2026
 # HD DPI aware UI, profile edit (name, subscription, status, note)
 
 # --- DPI awareness so the UI stays sharp ---
@@ -266,7 +266,7 @@ function New-SpellInput($parent, $x, $y, $w, $h, $multiline, $isCombo) {
     $box.FontFamily = New-Object System.Windows.Media.FontFamily("Segoe UI")
     $box.FontSize = 14
     $box.Language = [System.Windows.Markup.XmlLanguage]::GetLanguage("en-US")
-    [System.Windows.Controls.SpellCheck]::SetIsEnabled($box, $true)
+    if (-not $isCombo) { [System.Windows.Controls.SpellCheck]::SetIsEnabled($box, $true) }
     $hostCtl.Child = $box
     $parent.Controls.Add($hostCtl)
     return [PSCustomObject]@{ Box = $box; Host = $hostCtl }
@@ -700,7 +700,7 @@ function Apply-Theme {
     $wpfFg = New-Object System.Windows.Media.SolidColorBrush([System.Windows.Media.Color]::FromArgb($text.A, $text.R, $text.G, $text.B))
     foreach ($wb in @($search, $nameBox, $subBox, $statusBox, $noteBox, $authBox, $backupBox)) {
         $wb.Background = $wpfBg; $wb.Foreground = $wpfFg
-        $wb.CaretBrush = $wpfFg
+        if ($wb -is [System.Windows.Controls.TextBox]) { $wb.CaretBrush = $wpfFg }
     }
     if ($darkMode) {
         $comboFg = New-Object System.Windows.Media.SolidColorBrush([System.Windows.Media.Color]::FromArgb(255, 32, 33, 36))
