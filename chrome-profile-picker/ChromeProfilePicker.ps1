@@ -1,4 +1,4 @@
-# Chrome Profile Picker v7 - 22 Dec 2026
+# Chrome Profile Picker v8 - 22 Dec 2026
 # HD DPI aware UI, profile edit (name, subscription, status, note)
 
 # --- DPI awareness so the UI stays sharp ---
@@ -110,10 +110,11 @@ function Save-Meta($meta) {
 }
 
 function Load-Options {
-    $opts = @{ Subscriptions = @("Standard", "Pro", "Plus", "Free", "Trial", "Expired")
+    $opts = @{ Theme = "Light"; Subscriptions = @("Standard", "Pro", "Plus", "Free", "Trial", "Expired")
                Statuses = @("", "Available", "Sold", "Reserved", "In Use", "Expired", "Problem", "Personal") }
     $obj = Read-JsonFile $script:OptionsFile
     if ($obj) {
+        if ($obj.theme) { $opts.Theme = [string]$obj.theme }
         if ($obj.subscriptions) { foreach ($v in @($obj.subscriptions)) { if ($v -and $opts.Subscriptions -notcontains [string]$v) { $opts.Subscriptions += [string]$v } } }
         if ($obj.statuses) { foreach ($v in @($obj.statuses)) { if ($v -and $opts.Statuses -notcontains [string]$v) { $opts.Statuses += [string]$v } } }
     }
@@ -121,7 +122,7 @@ function Load-Options {
 }
 
 function Save-Options($opts) {
-    $out = [ordered]@{ subscriptions = @($opts.Subscriptions); statuses = @($opts.Statuses | Where-Object { $_ }) }
+    $out = [ordered]@{ theme = $opts.Theme; subscriptions = @($opts.Subscriptions); statuses = @($opts.Statuses | Where-Object { $_ }) }
     Write-JsonFile $script:OptionsFile ([PSCustomObject]$out)
 }
 
@@ -308,6 +309,8 @@ $refreshBtn = New-Button "Refresh" 460 76 110 $false
 $form.Controls.Add($refreshBtn)
 $openBtn = New-Button "Open Profile" 582 76 160 $true
 $form.Controls.Add($openBtn)
+$themeBtn = New-Button "Dark Mode" 752 76 120 $false
+$form.Controls.Add($themeBtn)
 
 # --- Table ---
 $grid = New-Object System.Windows.Forms.DataGridView
@@ -337,12 +340,12 @@ $grid.DefaultCellStyle.SelectionForeColor = $dark
 $grid.AlternatingRowsDefaultCellStyle.BackColor = [System.Drawing.Color]::FromArgb(248, 249, 250)
 
 $cols = @(
-    @("Email", "Email (full)", 280),
-    @("ProfileName", "Profile Name", 150),
-    @("AccountName", "Account Name", 120),
-    @("Subscription", "Subscription", 100),
+    @("Email", "Email", 280),
+    @("ProfileName", "Profile", 150),
+    @("AccountName", "Account", 120),
+    @("Subscription", "Plan", 90),
     @("Status", "Status", 80),
-    @("Note", "Note / Review", 130),
+    @("Note", "Note", 120),
     @("Folder", "Folder", 80)
 )
 foreach ($c in $cols) {
@@ -417,14 +420,16 @@ $panel.Controls.Add($noteBox)
 Add-PanelLabel "Password" 346 | Out-Null
 $passBox = New-Object System.Windows.Forms.TextBox
 $passBox.Location = New-Object System.Drawing.Point(16, 368)
-$passBox.Size = New-Object System.Drawing.Size(216, 30)
+$passBox.Size = New-Object System.Drawing.Size(196, 30)
 $passBox.UseSystemPasswordChar = $true
 $panel.Controls.Add($passBox)
-$showPassBtn = New-Button "Show" 240 368 60 $false
-$showPassBtn.Size = New-Object System.Drawing.Size(60, 30)
+$showPassBtn = New-Button "Show" 220 368 70 $false
+$showPassBtn.Size = New-Object System.Drawing.Size(70, 30)
+$showPassBtn.Font = New-Object System.Drawing.Font("Segoe UI", 9.5)
 $panel.Controls.Add($showPassBtn)
-$copyPassBtn = New-Button "Copy" 306 368 58 $false
-$copyPassBtn.Size = New-Object System.Drawing.Size(58, 30)
+$copyPassBtn = New-Button "Copy" 296 368 68 $false
+$copyPassBtn.Size = New-Object System.Drawing.Size(68, 30)
+$copyPassBtn.Font = New-Object System.Drawing.Font("Segoe UI", 9.5)
 $panel.Controls.Add($copyPassBtn)
 
 Add-PanelLabel "Authenticator / 2FA Secret" 406 | Out-Null
@@ -446,7 +451,7 @@ $saveBtn.Size = New-Object System.Drawing.Size(348, 40)
 $panel.Controls.Add($saveBtn)
 
 $panelHint = New-Object System.Windows.Forms.Label
-$panelHint.Text = "Name also changes inside Chrome. Close Chrome before renaming. Password, 2FA and backup codes are encrypted for this Windows user."
+$panelHint.Text = "Close Chrome before renaming. Credentials are encrypted for this Windows user."
 $panelHint.ForeColor = $muted
 $panelHint.Location = New-Object System.Drawing.Point(16, 606)
 $panelHint.Size = New-Object System.Drawing.Size(348, 36)
@@ -499,10 +504,11 @@ function Show-Profiles {
 
 function Load-Profiles {
     function Load-Options {
-    $opts = @{ Subscriptions = @("Standard", "Pro", "Plus", "Free", "Trial", "Expired")
+    $opts = @{ Theme = "Light"; Subscriptions = @("Standard", "Pro", "Plus", "Free", "Trial", "Expired")
                Statuses = @("", "Available", "Sold", "Reserved", "In Use", "Expired", "Problem", "Personal") }
     $obj = Read-JsonFile $script:OptionsFile
     if ($obj) {
+        if ($obj.theme) { $opts.Theme = [string]$obj.theme }
         if ($obj.subscriptions) { foreach ($v in @($obj.subscriptions)) { if ($v -and $opts.Subscriptions -notcontains [string]$v) { $opts.Subscriptions += [string]$v } } }
         if ($obj.statuses) { foreach ($v in @($obj.statuses)) { if ($v -and $opts.Statuses -notcontains [string]$v) { $opts.Statuses += [string]$v } } }
     }
@@ -510,7 +516,7 @@ function Load-Profiles {
 }
 
 function Save-Options($opts) {
-    $out = [ordered]@{ subscriptions = @($opts.Subscriptions); statuses = @($opts.Statuses | Where-Object { $_ }) }
+    $out = [ordered]@{ theme = $opts.Theme; subscriptions = @($opts.Subscriptions); statuses = @($opts.Statuses | Where-Object { $_ }) }
     Write-JsonFile $script:OptionsFile ([PSCustomObject]$out)
 }
 
@@ -618,6 +624,62 @@ $grid.Add_CellDoubleClick({ Open-Selected })
 $grid.Add_KeyDown({
     if ($_.KeyCode -eq "Enter") { $_.Handled = $true; Open-Selected }
 })
-$form.Add_Shown({ Load-Profiles; $search.Focus() })
+
+function Apply-Theme {
+    $darkMode = ($script:Options.Theme -eq "Dark")
+    if ($darkMode) {
+        $formBg = [System.Drawing.Color]::FromArgb(32, 33, 36)
+        $surface = [System.Drawing.Color]::FromArgb(41, 42, 45)
+        $surfaceAlt = [System.Drawing.Color]::FromArgb(48, 49, 52)
+        $text = [System.Drawing.Color]::FromArgb(232, 234, 237)
+        $mutedC = [System.Drawing.Color]::FromArgb(154, 160, 166)
+        $border = [System.Drawing.Color]::FromArgb(95, 99, 104)
+        $themeBtn.Text = "Light Mode"
+    } else {
+        $formBg = [System.Drawing.Color]::FromArgb(245, 247, 250)
+        $surface = [System.Drawing.Color]::White
+        $surfaceAlt = [System.Drawing.Color]::FromArgb(248, 249, 250)
+        $text = [System.Drawing.Color]::FromArgb(32, 33, 36)
+        $mutedC = [System.Drawing.Color]::FromArgb(95, 99, 104)
+        $border = [System.Drawing.Color]::FromArgb(218, 220, 224)
+        $themeBtn.Text = "Dark Mode"
+    }
+    $form.BackColor = $formBg
+    $panel.BackColor = $surface
+    $title.ForeColor = $text
+    $subtitle.ForeColor = $mutedC
+    $statusLabel.ForeColor = $mutedC
+    $selInfo.ForeColor = $mutedC
+    $panelHint.ForeColor = $mutedC
+    foreach ($ctl in $panel.Controls) {
+        if ($ctl -is [System.Windows.Forms.Label]) {
+            if ($ctl -ne $selInfo -and $ctl -ne $panelHint) { $ctl.ForeColor = $text }
+        } elseif ($ctl -is [System.Windows.Forms.TextBox] -or $ctl -is [System.Windows.Forms.ComboBox]) {
+            $ctl.BackColor = $surfaceAlt; $ctl.ForeColor = $text
+        }
+    }
+    $search.BackColor = $surface; $search.ForeColor = $text
+    foreach ($b in @($refreshBtn, $themeBtn, $showPassBtn, $copyPassBtn)) {
+        $b.BackColor = $surface; $b.ForeColor = $text; $b.FlatAppearance.BorderColor = $border
+    }
+    $grid.BackgroundColor = $surface
+    $grid.GridColor = $border
+    $grid.DefaultCellStyle.BackColor = $surface
+    $grid.DefaultCellStyle.ForeColor = $text
+    $grid.AlternatingRowsDefaultCellStyle.BackColor = $surfaceAlt
+    $grid.AlternatingRowsDefaultCellStyle.ForeColor = $text
+    $grid.ColumnHeadersDefaultCellStyle.BackColor = $surfaceAlt
+    $grid.ColumnHeadersDefaultCellStyle.ForeColor = $text
+    $grid.DefaultCellStyle.SelectionBackColor = [System.Drawing.Color]::FromArgb(26, 115, 232)
+    $grid.DefaultCellStyle.SelectionForeColor = [System.Drawing.Color]::White
+    $grid.Refresh()
+}
+$themeBtn.Add_Click({
+    $script:Options.Theme = if ($script:Options.Theme -eq "Dark") { "Light" } else { "Dark" }
+    Save-Options $script:Options
+    Apply-Theme
+    Show-Profiles
+})
+$form.Add_Shown({ Apply-Theme; Load-Profiles; $search.Focus() })
 
 [void]$form.ShowDialog()
