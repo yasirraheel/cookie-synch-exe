@@ -1,7 +1,7 @@
-# Chrome Profile Picker v2 - 22 Dec 2026
+# Chrome Profile Picker v3 - 22 Dec 2026
 # HD DPI aware UI, profile edit (name, subscription, status, note)
 
-# --- DPI awareness, taake UI blur na ho ---
+# --- DPI awareness so the UI stays sharp ---
 try {
     Add-Type @"
 using System;
@@ -54,7 +54,7 @@ function Write-JsonFile($path, $obj) {
     [System.IO.File]::WriteAllText($path, $json, (New-Object System.Text.UTF8Encoding($false)))
 }
 
-# --- Apni saved details: subscription, status, note, custom naam ---
+# --- Saved details: subscription, status, note, custom name ---
 function Load-Meta {
     $meta = @{}
     $obj = Read-JsonFile $script:DataFile
@@ -117,7 +117,7 @@ function Get-Profiles {
             if (-not $accountName -and $info.gaia_given_name) { $accountName = [string]$info.gaia_given_name }
         }
 
-        # Preferences aur Secure Preferences dono check karo, naam kahin bhi ho sakta hai
+        # Check both Preferences and Secure Preferences, the name can be in either
         foreach ($prefFile in @("Preferences", "Secure Preferences")) {
             $prefs = Read-JsonFile (Join-Path (Join-Path $script:UserData $folder) $prefFile)
             if (-not $prefs) { continue }
@@ -141,14 +141,14 @@ function Get-Profiles {
             $status = $m.Status; $note = $m.Note
         }
 
-        # Dikhane wala naam: pehle apna rakha naam, phir Chrome ka asal naam,
-        # phir account naam. "Your Chrome" jaisa default naam nahi dikhayenge.
+        # Display name: custom name first, then the real Chrome name,
+        # then the account name. Default names like "Your Chrome" are not shown.
         $displayName = $customName
         if (-not $displayName -and $chromeName -and -not $isDefaultName) { $displayName = $chromeName }
         if (-not $displayName) { $displayName = $accountName }
         if (-not $displayName -and $chromeName) { $displayName = $chromeName }
         if (-not $displayName) { $displayName = $folder }
-        if (-not $email) { $email = "(koi email login nahi)" }
+        if (-not $email) { $email = "(no email signed in)" }
 
         $sortKey = 9999
         if ($folder -eq "Default") { $sortKey = 0 }
@@ -164,7 +164,7 @@ function Get-Profiles {
     return @($result | Sort-Object SortKey)
 }
 
-# Chrome ke andar asal profile naam badlo (Local State + Preferences)
+# Rename the profile inside Chrome (Local State + Preferences)
 function Set-ChromeProfileName($folder, $newName) {
     $changed = $false
     # Local State
@@ -215,7 +215,7 @@ $title.AutoSize = $true
 $form.Controls.Add($title)
 
 $subtitle = New-Object System.Windows.Forms.Label
-$subtitle.Text = "Double click par profile khule ga. Right side se naam, subscription, status aur note edit karo."
+$subtitle.Text = "Double click to open a profile. Edit name, subscription, status and note on the right."
 $subtitle.ForeColor = $muted
 $subtitle.Location = New-Object System.Drawing.Point(20, 48)
 $subtitle.AutoSize = $true
@@ -228,7 +228,7 @@ $search.Font = New-Object System.Drawing.Font("Segoe UI", 11)
 $form.Controls.Add($search)
 
 $searchHint = New-Object System.Windows.Forms.Label
-$searchHint.Text = "Search: email, naam, subscription, note..."
+$searchHint.Text = "Search: email, name, subscription, note..."
 $searchHint.ForeColor = $muted
 $searchHint.Location = New-Object System.Drawing.Point(456, 84)
 $searchHint.AutoSize = $true
@@ -255,7 +255,7 @@ function New-Button($text, $x, $y, $w, $primary) {
 
 $refreshBtn = New-Button "Refresh" 700 76 110 $false
 $form.Controls.Add($refreshBtn)
-$openBtn = New-Button "Profile Kholain" 820 76 160 $true
+$openBtn = New-Button "Open Profile" 820 76 160 $true
 $form.Controls.Add($openBtn)
 
 # --- Table ---
@@ -285,7 +285,7 @@ $grid.DefaultCellStyle.SelectionForeColor = $dark
 $grid.AlternatingRowsDefaultCellStyle.BackColor = [System.Drawing.Color]::FromArgb(248, 249, 250)
 
 $cols = @(
-    @("Email", "Email (poori)", 300),
+    @("Email", "Email (full)", 300),
     @("ProfileName", "Profile Name", 170),
     @("AccountName", "Account Name", 140),
     @("Subscription", "Subscription", 110),
@@ -321,11 +321,11 @@ function Add-PanelLabel($text, $y) {
     return $l
 }
 
-$panelTitle = Add-PanelLabel "Profile Edit Karo" 14
+$panelTitle = Add-PanelLabel "Edit Profile" 14
 $panelTitle.Font = New-Object System.Drawing.Font("Segoe UI", 13, [System.Drawing.FontStyle]::Bold)
 
 $selInfo = New-Object System.Windows.Forms.Label
-$selInfo.Text = "Koi profile select karo"
+$selInfo.Text = "Select a profile"
 $selInfo.ForeColor = $muted
 $selInfo.Location = New-Object System.Drawing.Point(16, 44)
 $selInfo.Size = New-Object System.Drawing.Size(298, 36)
@@ -337,7 +337,7 @@ $nameBox.Location = New-Object System.Drawing.Point(16, 110)
 $nameBox.Size = New-Object System.Drawing.Size(298, 30)
 $panel.Controls.Add($nameBox)
 
-Add-PanelLabel "Subscription (khud likho)" 150 | Out-Null
+Add-PanelLabel "Subscription (type your own)" 150 | Out-Null
 $subBox = New-Object System.Windows.Forms.ComboBox
 $subBox.Location = New-Object System.Drawing.Point(16, 174)
 $subBox.Size = New-Object System.Drawing.Size(298, 30)
@@ -361,12 +361,12 @@ $noteBox.Multiline = $true
 $noteBox.ScrollBars = [System.Windows.Forms.ScrollBars]::Vertical
 $panel.Controls.Add($noteBox)
 
-$saveBtn = New-Button "Save Karo" 16 412 298 $true
+$saveBtn = New-Button "Save" 16 412 298 $true
 $saveBtn.Size = New-Object System.Drawing.Size(298, 40)
 $panel.Controls.Add($saveBtn)
 
 $panelHint = New-Object System.Windows.Forms.Label
-$panelHint.Text = "Naam Chrome ke andar bhi badal jaye ga. Naam badalte waqt Chrome band ho to behtar hai."
+$panelHint.Text = "The name also changes inside Chrome. Best to close Chrome before renaming."
 $panelHint.ForeColor = $muted
 $panelHint.Location = New-Object System.Drawing.Point(16, 460)
 $panelHint.Size = New-Object System.Drawing.Size(298, 36)
@@ -400,7 +400,7 @@ function Show-Profiles {
         }
         $shown++
     }
-    $statusLabel.Text = "Total profiles: $($script:allProfiles.Count)    |    Nazar aa rahe hain: $shown    |    Double click ya Enter par profile khule ga"
+    $statusLabel.Text = "Total profiles: $($script:allProfiles.Count)    |    Showing: $shown    |    Double click or press Enter to open"
     if ($grid.Rows.Count -gt 0) {
         $grid.Rows[0].Selected = $true
         Update-EditPanel
@@ -412,7 +412,7 @@ function Load-Profiles {
     $script:allProfiles = @(Get-Profiles)
     Show-Profiles
     if ($script:allProfiles.Count -eq 0) {
-        $statusLabel.Text = "Koi Chrome profile nahi mila. Chrome install hai ya nahi, check karo."
+        $statusLabel.Text = "No Chrome profile found. Check that Chrome is installed."
     }
 }
 
@@ -432,16 +432,16 @@ function Open-Selected {
     $p = $script:selected
     $chrome = Get-ChromeExe
     if (-not $chrome) {
-        [System.Windows.Forms.MessageBox]::Show("chrome.exe nahi mila. Chrome install check karo.", "Chrome Profile Picker")
+        [System.Windows.Forms.MessageBox]::Show("chrome.exe not found. Check your Chrome installation.", "Chrome Profile Picker")
         return
     }
     Start-Process $chrome -ArgumentList "--profile-directory=`"$($p.Folder)`""
-    $statusLabel.Text = "Khul raha hai: $($p.Email)  ($($p.Folder))"
+    $statusLabel.Text = "Opening: $($p.Email)  ($($p.Folder))"
 }
 
 function Save-Selected {
     if (-not $script:selected) {
-        [System.Windows.Forms.MessageBox]::Show("Pehle koi profile select karo.", "Chrome Profile Picker")
+        [System.Windows.Forms.MessageBox]::Show("Select a profile first.", "Chrome Profile Picker")
         return
     }
     $p = $script:selected
@@ -458,10 +458,10 @@ function Save-Selected {
     if ($newName -and $newName -ne $p.ChromeName) {
         try {
             if (Set-ChromeProfileName $p.Folder $newName) {
-                $chromeMsg = " Chrome ke andar naam bhi badal diya hai."
+                $chromeMsg = " Name also changed inside Chrome."
             }
         } catch {
-            $chromeMsg = " Chrome ke andar naam nahi badla, lekin yahan save ho gaya hai."
+            $chromeMsg = " Name not changed inside Chrome, but saved here."
         }
     }
     $keepFolder = $p.Folder
@@ -474,7 +474,7 @@ function Save-Selected {
             break
         }
     }
-    $statusLabel.Text = "Save ho gaya: $($p.Email) ($keepFolder).$chromeMsg"
+    $statusLabel.Text = "Saved: $($p.Email) ($keepFolder).$chromeMsg"
 }
 
 $search.Add_TextChanged({ Show-Profiles })

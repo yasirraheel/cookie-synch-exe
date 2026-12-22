@@ -1,22 +1,22 @@
-Chrome Profile Picker v2 - 22 Dec 2026
+Chrome Profile Picker v3 - 22 Dec 2026
 
-Kaise chalain:
-1. Zip extract karo.
-2. "Chrome Profile Picker.bat" par double click karo.
-3. List mein har profile ki poori email, profile name, account name, subscription, status, note aur folder nazar aye ga.
-4. Jis profile ko kholna hai us par double click karo, ya select karke Enter dabao, ya "Profile Kholain" button dabao.
-5. Upar search mein email, naam, subscription ya note likh kar profile jaldi dhoond sakte ho.
-6. Naya profile banaya ho to Refresh dabao.
+How to run:
+1. Extract the zip.
+2. Double click "Chrome Profile Picker.bat".
+3. The list shows every profile with full email, profile name, account name, subscription, status, note and folder.
+4. Double click a profile to open it, or select it and press Enter, or click "Open Profile".
+5. Search by email, name, subscription or note.
+6. Click Refresh after creating a new profile.
 
-Edit kaise karo:
-1. List mein profile select karo, right side edit panel mein us ki details aa jayengi.
-2. Profile Name badlo, Subscription khud likho (Standard, Pro, jo bhi hai), Status mark karo (Sold, Available, Reserved waghera), Note / Review likho.
-3. "Save Karo" dabao. Subscription, status aur note isi folder mein profile-data.json file mein save ho jate hain.
-4. Naam Chrome ke andar bhi badal jata hai. Naam badalte waqt Chrome band ho to behtar hai, warna Chrome purana naam wapas likh sakta hai.
-5. Jin profiles mein email login nahi hai, un ka rakha hua naam bhi ab fetch hota hai. Agar Chrome mein naam default hai to account naam dikhe ga, aur tum apna naam likh kar save kar sakte ho.
+How to edit:
+1. Select a profile in the list. Its details appear in the edit panel on the right.
+2. Change the Profile Name, type the Subscription (Standard, Pro, or anything), mark the Status (Sold, Available, Reserved, etc.), and write a Note / Review.
+3. Click "Save". Subscription, status and note are saved in profile-data.json in this folder.
+4. The name also changes inside Chrome. Best to close Chrome before renaming, otherwise Chrome may write the old name back.
+5. Profiles with no email signed in still show their saved name. If the Chrome name is a default, the account name is shown, and you can type your own name and save it.
 
-Note:
-- Ye app sirf Chrome ke profile naam aur email parhti hai, password ya cookie nahi parhti.
-- profile-data.json ko bat file ke saath hi rakho, warna saved details nazar nahi ayengi.
-- Kuch install karne ki zaroorat nahi, Windows ke andar wali PowerShell se chalti hai.
-- Desktop par shortcut chahiye to bat file par right click, Send to, Desktop (create shortcut).
+Notes:
+- The app only reads Chrome profile names and emails. It does not read passwords or cookies.
+- Keep profile-data.json next to the bat file, otherwise saved details will not show.
+- Nothing to install. It runs on the PowerShell built into Windows.
+- For a desktop shortcut, right click the bat file, Send to, Desktop (create shortcut).
