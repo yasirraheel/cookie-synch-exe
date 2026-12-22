@@ -1,4 +1,4 @@
-# Chrome Profile Picker v3 - 22 Dec 2026
+# Chrome Profile Picker v4 - 22 Dec 2026
 # HD DPI aware UI, profile edit (name, subscription, status, note)
 
 # --- DPI awareness so the UI stays sharp ---
@@ -24,6 +24,7 @@ Add-Type -AssemblyName System.Drawing
 $script:ScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 if (-not $script:ScriptDir) { $script:ScriptDir = (Get-Location).Path }
 $script:DataFile = Join-Path $script:ScriptDir "profile-data.json"
+$script:OptionsFile = Join-Path $script:ScriptDir "picker-options.json"
 $script:UserData = Join-Path $env:LOCALAPPDATA "Google\Chrome\User Data"
 
 function Get-ChromeExe {
@@ -84,7 +85,29 @@ function Save-Meta($meta) {
     Write-JsonFile $script:DataFile ([PSCustomObject]$out)
 }
 
+function Load-Options {
+    $opts = @{ Subscriptions = @("Standard", "Pro", "Plus", "Free", "Trial", "Expired")
+               Statuses = @("", "Available", "Sold", "Reserved", "In Use", "Expired", "Problem", "Personal") }
+    $obj = Read-JsonFile $script:OptionsFile
+    if ($obj) {
+        if ($obj.subscriptions) { foreach ($v in @($obj.subscriptions)) { if ($v -and $opts.Subscriptions -notcontains [string]$v) { $opts.Subscriptions += [string]$v } } }
+        if ($obj.statuses) { foreach ($v in @($obj.statuses)) { if ($v -and $opts.Statuses -notcontains [string]$v) { $opts.Statuses += [string]$v } } }
+    }
+    return $opts
+}
+
+function Save-Options($opts) {
+    $out = [ordered]@{ subscriptions = @($opts.Subscriptions); statuses = @($opts.Statuses | Where-Object { $_ }) }
+    Write-JsonFile $script:OptionsFile ([PSCustomObject]$out)
+}
+
+function Add-Option($list, $value) {
+    if ($value -and $list -notcontains $value) { return @($list) + $value }
+    return @($list)
+}
+
 $script:Meta = Load-Meta
+$script:Options = Load-Options
 
 function Get-Profiles {
     $result = New-Object System.Collections.ArrayList
@@ -342,7 +365,7 @@ $subBox = New-Object System.Windows.Forms.ComboBox
 $subBox.Location = New-Object System.Drawing.Point(16, 174)
 $subBox.Size = New-Object System.Drawing.Size(298, 30)
 $subBox.DropDownStyle = [System.Windows.Forms.ComboBoxStyle]::DropDown
-@("Standard", "Pro", "Plus", "Free", "Trial", "Expired") | ForEach-Object { [void]$subBox.Items.Add($_) }
+$script:Options.Subscriptions | ForEach-Object { [void]$subBox.Items.Add($_) }
 $panel.Controls.Add($subBox)
 
 Add-PanelLabel "Status / Mark" 214 | Out-Null
@@ -350,7 +373,7 @@ $statusBox = New-Object System.Windows.Forms.ComboBox
 $statusBox.Location = New-Object System.Drawing.Point(16, 238)
 $statusBox.Size = New-Object System.Drawing.Size(298, 30)
 $statusBox.DropDownStyle = [System.Windows.Forms.ComboBoxStyle]::DropDown
-@("", "Available", "Sold", "Reserved", "In Use", "Expired", "Problem") | ForEach-Object { [void]$statusBox.Items.Add($_) }
+$script:Options.Statuses | ForEach-Object { [void]$statusBox.Items.Add($_) }
 $panel.Controls.Add($statusBox)
 
 Add-PanelLabel "Note / Review" 278 | Out-Null
@@ -395,6 +418,8 @@ function Show-Profiles {
             $grid.Rows[$idx].DefaultCellStyle.BackColor = [System.Drawing.Color]::FromArgb(252, 232, 230)
         } elseif ($p.Status -eq "Available") {
             $grid.Rows[$idx].DefaultCellStyle.BackColor = [System.Drawing.Color]::FromArgb(230, 244, 234)
+        } elseif ($p.Status -eq "Personal") {
+            $grid.Rows[$idx].DefaultCellStyle.BackColor = [System.Drawing.Color]::FromArgb(232, 234, 246)
         } elseif ($p.Status -eq "Reserved") {
             $grid.Rows[$idx].DefaultCellStyle.BackColor = [System.Drawing.Color]::FromArgb(254, 247, 224)
         }
@@ -408,7 +433,29 @@ function Show-Profiles {
 }
 
 function Load-Profiles {
-    $script:Meta = Load-Meta
+    function Load-Options {
+    $opts = @{ Subscriptions = @("Standard", "Pro", "Plus", "Free", "Trial", "Expired")
+               Statuses = @("", "Available", "Sold", "Reserved", "In Use", "Expired", "Problem", "Personal") }
+    $obj = Read-JsonFile $script:OptionsFile
+    if ($obj) {
+        if ($obj.subscriptions) { foreach ($v in @($obj.subscriptions)) { if ($v -and $opts.Subscriptions -notcontains [string]$v) { $opts.Subscriptions += [string]$v } } }
+        if ($obj.statuses) { foreach ($v in @($obj.statuses)) { if ($v -and $opts.Statuses -notcontains [string]$v) { $opts.Statuses += [string]$v } } }
+    }
+    return $opts
+}
+
+function Save-Options($opts) {
+    $out = [ordered]@{ subscriptions = @($opts.Subscriptions); statuses = @($opts.Statuses | Where-Object { $_ }) }
+    Write-JsonFile $script:OptionsFile ([PSCustomObject]$out)
+}
+
+function Add-Option($list, $value) {
+    if ($value -and $list -notcontains $value) { return @($list) + $value }
+    return @($list)
+}
+
+$script:Meta = Load-Meta
+$script:Options = Load-Options
     $script:allProfiles = @(Get-Profiles)
     Show-Profiles
     if ($script:allProfiles.Count -eq 0) {
@@ -453,6 +500,11 @@ function Save-Selected {
         CustomName   = $newName
     }
     Save-Meta $script:Meta
+    $script:Options.Subscriptions = Add-Option $script:Options.Subscriptions $subBox.Text.Trim()
+    $script:Options.Statuses = Add-Option $script:Options.Statuses $statusBox.Text.Trim()
+    Save-Options $script:Options
+    $subBox.Items.Clear(); $script:Options.Subscriptions | ForEach-Object { [void]$subBox.Items.Add($_) }
+    $statusBox.Items.Clear(); $script:Options.Statuses | ForEach-Object { [void]$statusBox.Items.Add($_) }
 
     $chromeMsg = ""
     if ($newName -and $newName -ne $p.ChromeName) {

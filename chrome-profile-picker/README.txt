@@ -1,4 +1,4 @@
-Chrome Profile Picker v3 - 22 Dec 2026
+Chrome Profile Picker v4 - 22 Dec 2026
 
 How to run:
 1. Extract the zip.
@@ -10,13 +10,13 @@ How to run:
 
 How to edit:
 1. Select a profile in the list. Its details appear in the edit panel on the right.
-2. Change the Profile Name, type the Subscription (Standard, Pro, or anything), mark the Status (Sold, Available, Reserved, etc.), and write a Note / Review.
+2. Change the Profile Name, type the Subscription (Standard, Pro, or anything), mark the Status (Sold, Available, Reserved, Personal, etc.). Any status or subscription you type yourself is saved and appears in the dropdown next time, and write a Note / Review.
 3. Click "Save". Subscription, status and note are saved in profile-data.json in this folder.
 4. The name also changes inside Chrome. Best to close Chrome before renaming, otherwise Chrome may write the old name back.
 5. Profiles with no email signed in still show their saved name. If the Chrome name is a default, the account name is shown, and you can type your own name and save it.
 
 Notes:
 - The app only reads Chrome profile names and emails. It does not read passwords or cookies.
-- Keep profile-data.json next to the bat file, otherwise saved details will not show.
+- Keep profile-data.json and picker-options.json next to the bat file, otherwise saved details will not show.
 - Nothing to install. It runs on the PowerShell built into Windows.
 - For a desktop shortcut, right click the bat file, Send to, Desktop (create shortcut).
