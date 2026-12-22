@@ -1,4 +1,4 @@
-# Chrome Profile Picker v16 - 22 Dec 2026
+# Chrome Profile Picker v17 - 22 Dec 2026
 # HD DPI aware UI, profile edit (name, subscription, status, note)
 
 # --- DPI awareness so the UI stays sharp ---
@@ -490,6 +490,26 @@ $form.Controls.Add($statusLabel)
 $script:allProfiles = @()
 $script:selected = $null
 
+
+function Set-RowColor($row, $p) {
+    $darkMode = ($script:Options.Theme -eq "Dark")
+    $rowBg = $null
+    if ($p.Status -eq "Sold") { $rowBg = if ($darkMode) { [System.Drawing.Color]::FromArgb(74, 35, 35) } else { [System.Drawing.Color]::FromArgb(252, 232, 230) } }
+    elseif ($p.Status -eq "Available") { $rowBg = if ($darkMode) { [System.Drawing.Color]::FromArgb(30, 60, 40) } else { [System.Drawing.Color]::FromArgb(230, 244, 234) } }
+    elseif ($p.Status -eq "Personal") { $rowBg = if ($darkMode) { [System.Drawing.Color]::FromArgb(40, 44, 74) } else { [System.Drawing.Color]::FromArgb(232, 234, 246) } }
+    elseif ($p.Status -eq "Reserved") { $rowBg = if ($darkMode) { [System.Drawing.Color]::FromArgb(74, 62, 25) } else { [System.Drawing.Color]::FromArgb(254, 247, 224) } }
+    if ($rowBg) {
+        $row.DefaultCellStyle.BackColor = $rowBg
+        $row.DefaultCellStyle.ForeColor = if ($darkMode) { [System.Drawing.Color]::FromArgb(232, 234, 237) } else { [System.Drawing.Color]::FromArgb(32, 33, 36) }
+    } else {
+        $row.DefaultCellStyle.BackColor = [System.Drawing.Color]::Empty
+        $row.DefaultCellStyle.ForeColor = [System.Drawing.Color]::Empty
+    }
+}
+function Recolor-Rows {
+    foreach ($row in $grid.Rows) { if ($row.Tag) { Set-RowColor $row $row.Tag } }
+}
+
 function Show-Profiles {
     $q = $search.Text.Trim().ToLower()
     $grid.Rows.Clear()
@@ -499,16 +519,7 @@ function Show-Profiles {
         if ($q -and -not $hay.Contains($q)) { continue }
         $idx = $grid.Rows.Add($p.Email, $p.ProfileName, $p.AccountName, $p.Subscription, $p.Status, $p.Note, $p.Folder)
         $grid.Rows[$idx].Tag = $p
-        $darkMode = ($script:Options.Theme -eq "Dark")
-        $rowBg = $null
-        if ($p.Status -eq "Sold") { $rowBg = if ($darkMode) { [System.Drawing.Color]::FromArgb(74, 35, 35) } else { [System.Drawing.Color]::FromArgb(252, 232, 230) } }
-        elseif ($p.Status -eq "Available") { $rowBg = if ($darkMode) { [System.Drawing.Color]::FromArgb(30, 60, 40) } else { [System.Drawing.Color]::FromArgb(230, 244, 234) } }
-        elseif ($p.Status -eq "Personal") { $rowBg = if ($darkMode) { [System.Drawing.Color]::FromArgb(40, 44, 74) } else { [System.Drawing.Color]::FromArgb(232, 234, 246) } }
-        elseif ($p.Status -eq "Reserved") { $rowBg = if ($darkMode) { [System.Drawing.Color]::FromArgb(74, 62, 25) } else { [System.Drawing.Color]::FromArgb(254, 247, 224) } }
-        if ($rowBg) {
-            $grid.Rows[$idx].DefaultCellStyle.BackColor = $rowBg
-            $grid.Rows[$idx].DefaultCellStyle.ForeColor = if ($darkMode) { [System.Drawing.Color]::FromArgb(232, 234, 237) } else { [System.Drawing.Color]::FromArgb(32, 33, 36) }
-        }
+        Set-RowColor $grid.Rows[$idx] $p
         $shown++
     }
     $statusLabel.Text = "Total profiles: $($script:allProfiles.Count)    |    Showing: $shown    |    Double click or press Enter to open"
@@ -790,7 +801,7 @@ $themeBtn.Add_Click({
     $script:Options.Theme = if ($script:Options.Theme -eq "Dark") { "Light" } else { "Dark" }
     Save-Options $script:Options
     Apply-Theme
-    Show-Profiles
+    Recolor-Rows
     Show-Toast "$($script:Options.Theme) mode on."
 })
 $form.Add_Shown({ Apply-Theme; Load-Profiles; $search.Focus() })
