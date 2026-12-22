@@ -1,4 +1,4 @@
-# Chrome Profile Picker v10 - 22 Dec 2026
+# Chrome Profile Picker v11 - 22 Dec 2026
 # HD DPI aware UI, profile edit (name, subscription, status, note)
 
 # --- DPI awareness so the UI stays sharp ---
@@ -280,7 +280,7 @@ $muted = [System.Drawing.Color]::FromArgb(95, 99, 104)
 
 $form = New-Object System.Windows.Forms.Form
 $form.Text = "Chrome Profile Picker"
-$form.Size = New-Object System.Drawing.Size(1360, 800)
+$form.Size = New-Object System.Drawing.Size(1380, 800)
 $form.StartPosition = "CenterScreen"
 $form.MinimumSize = New-Object System.Drawing.Size(980, 560)
 $form.BackColor = $bg
@@ -342,7 +342,7 @@ $form.Controls.Add($themeBtn)
 # --- Table ---
 $grid = New-Object System.Windows.Forms.DataGridView
 $grid.Location = New-Object System.Drawing.Point(18, 120)
-$grid.Size = New-Object System.Drawing.Size(910, 620)
+$grid.Size = New-Object System.Drawing.Size(880, 620)
 $grid.Anchor = "Top,Bottom,Left,Right"
 $grid.BackgroundColor = [System.Drawing.Color]::White
 $grid.BorderStyle = [System.Windows.Forms.BorderStyle]::FixedSingle
@@ -385,7 +385,7 @@ $form.Controls.Add($grid)
 
 # --- Edit panel (right) ---
 $panel = New-Object System.Windows.Forms.Panel
-$panel.Location = New-Object System.Drawing.Point(962, 120)
+$panel.Location = New-Object System.Drawing.Point(916, 120)
 $panel.Size = New-Object System.Drawing.Size(380, 620)
 $panel.AutoScroll = $false
 $panel.Anchor = "Top,Bottom,Right"
