@@ -1,4 +1,4 @@
-Chrome Profile Picker v12 - 22 Dec 2026
+Chrome Profile Picker v13 - 22 Dec 2026
 
 How to run:
 1. Extract the zip.
@@ -8,7 +8,8 @@ How to run:
 5. Search by email, name, subscription or note.
 6. Click Refresh after creating a new profile.
 7. Every input has English spell check. Wrong spelling gets a red underline, right click the word for suggestions.
-8. Click "Dark Mode" for dark theme. Your choice is remembered.
+8. Every action shows a notification at the bottom right: saved, opened, copied, refreshed, theme changed.
+9. Click "Dark Mode" for dark theme. Your choice is remembered.
 
 How to edit:
 1. Select a profile in the list. Its details appear in the edit panel on the right.

@@ -1,4 +1,4 @@
-# Chrome Profile Picker v12 - 22 Dec 2026
+# Chrome Profile Picker v13 - 22 Dec 2026
 # HD DPI aware UI, profile edit (name, subscription, status, note)
 
 # --- DPI awareness so the UI stays sharp ---
@@ -571,7 +571,7 @@ function Open-Selected {
         return
     }
     Start-Process $chrome -ArgumentList "--profile-directory=`"$($p.Folder)`""
-    $statusLabel.Text = "Opening: $($p.Email)  ($($p.Folder))"
+    Show-Toast "Opening profile: $($p.Email)"
 }
 
 function Save-Selected {
@@ -617,11 +617,11 @@ function Save-Selected {
             break
         }
     }
-    $statusLabel.Text = "Saved: $($p.Email) ($keepFolder).$chromeMsg"
+    Show-Toast "Saved: $($p.Email).$chromeMsg"
 }
 
 $search.Add_TextChanged({ Show-Profiles })
-$refreshBtn.Add_Click({ Load-Profiles })
+$refreshBtn.Add_Click({ Load-Profiles; Show-Toast "Profiles refreshed." })
 $openBtn.Add_Click({ Open-Selected })
 $saveBtn.Add_Click({ Save-Selected })
 $showPassBtn.Add_Click({
@@ -629,13 +629,39 @@ $showPassBtn.Add_Click({
     $showPassBtn.Text = if ($passBox.UseSystemPasswordChar) { "Show" } else { "Hide" }
 })
 $copyPassBtn.Add_Click({
-    if ($passBox.Text) { [System.Windows.Forms.Clipboard]::SetText($passBox.Text); $statusLabel.Text = "Password copied." }
+    if ($passBox.Text) { [System.Windows.Forms.Clipboard]::SetText($passBox.Text); Show-Toast "Password copied." }
 })
 $grid.Add_SelectionChanged({ Update-EditPanel })
 $grid.Add_CellDoubleClick({ Open-Selected })
 $grid.Add_KeyDown({
     if ($_.KeyCode -eq "Enter") { $_.Handled = $true; Open-Selected }
 })
+
+
+# In-app toast notification, bottom right, auto hide
+$toast = New-Object System.Windows.Forms.Label
+$toast.AutoSize = $false
+$toast.Size = New-Object System.Drawing.Size(420, 44)
+$toast.TextAlign = [System.Drawing.ContentAlignment]::MiddleLeft
+$toast.Font = New-Object System.Drawing.Font("Segoe UI", 11, [System.Drawing.FontStyle]::Bold)
+$toast.BackColor = [System.Drawing.Color]::FromArgb(32, 33, 36)
+$toast.ForeColor = [System.Drawing.Color]::White
+$toast.BorderStyle = [System.Windows.Forms.BorderStyle]::FixedSingle
+$toast.Padding = New-Object System.Windows.Forms.Padding(14, 0, 14, 0)
+$toast.Visible = $false
+$form.Controls.Add($toast)
+$toastTimer = New-Object System.Windows.Forms.Timer
+$toastTimer.Interval = 2600
+$toastTimer.Add_Tick({ $toast.Visible = $false; $toastTimer.Stop() })
+function Show-Toast($message) {
+    $toast.Text = $message
+    $toast.Location = New-Object System.Drawing.Point(($form.ClientSize.Width - $toast.Width - 24), ($form.ClientSize.Height - $toast.Height - 24))
+    $toast.Anchor = "Bottom,Right"
+    $toast.BringToFront()
+    $toast.Visible = $true
+    $toastTimer.Stop(); $toastTimer.Start()
+    $statusLabel.Text = $message
+}
 
 function Apply-Theme {
     $darkMode = ($script:Options.Theme -eq "Dark")
@@ -700,6 +726,7 @@ $themeBtn.Add_Click({
     Save-Options $script:Options
     Apply-Theme
     Show-Profiles
+    Show-Toast "$($script:Options.Theme) mode on."
 })
 $form.Add_Shown({ Apply-Theme; Load-Profiles; $search.Focus() })
 
