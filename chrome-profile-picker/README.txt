@@ -1,4 +1,4 @@
-Chrome Profile Picker v6 - 22 Dec 2026
+Chrome Profile Picker v7 - 22 Dec 2026
 
 How to run:
 1. Extract the zip.

@@ -1,4 +1,4 @@
-# Chrome Profile Picker v6 - 22 Dec 2026
+# Chrome Profile Picker v7 - 22 Dec 2026
 # HD DPI aware UI, profile edit (name, subscription, status, note)
 
 # --- DPI awareness so the UI stays sharp ---
@@ -249,7 +249,7 @@ $muted = [System.Drawing.Color]::FromArgb(95, 99, 104)
 
 $form = New-Object System.Windows.Forms.Form
 $form.Text = "Chrome Profile Picker"
-$form.Size = New-Object System.Drawing.Size(1320, 800)
+$form.Size = New-Object System.Drawing.Size(1360, 800)
 $form.StartPosition = "CenterScreen"
 $form.MinimumSize = New-Object System.Drawing.Size(980, 560)
 $form.BackColor = $bg
@@ -281,6 +281,7 @@ $searchHint = New-Object System.Windows.Forms.Label
 $searchHint.Text = "Search: email, name, subscription, note..."
 $searchHint.ForeColor = $muted
 $searchHint.Location = New-Object System.Drawing.Point(456, 84)
+$searchHint.Visible = $false
 $searchHint.AutoSize = $true
 $form.Controls.Add($searchHint)
 
@@ -303,9 +304,9 @@ function New-Button($text, $x, $y, $w, $primary) {
     return $b
 }
 
-$refreshBtn = New-Button "Refresh" 700 76 110 $false
+$refreshBtn = New-Button "Refresh" 460 76 110 $false
 $form.Controls.Add($refreshBtn)
-$openBtn = New-Button "Open Profile" 820 76 160 $true
+$openBtn = New-Button "Open Profile" 582 76 160 $true
 $form.Controls.Add($openBtn)
 
 # --- Table ---
@@ -322,7 +323,8 @@ $grid.AllowUserToDeleteRows = $false
 $grid.ReadOnly = $true
 $grid.SelectionMode = [System.Windows.Forms.DataGridViewSelectionMode]::FullRowSelect
 $grid.MultiSelect = $false
-$grid.AutoSizeColumnsMode = [System.Windows.Forms.DataGridViewAutoSizeColumnsMode]::None
+$grid.AutoSizeColumnsMode = [System.Windows.Forms.DataGridViewAutoSizeColumnsMode]::Fill
+$grid.ScrollBars = [System.Windows.Forms.ScrollBars]::Vertical
 $grid.ColumnHeadersHeight = 36
 $grid.RowTemplate.Height = 32
 $grid.Font = New-Object System.Drawing.Font("Segoe UI", 10.5)
@@ -335,17 +337,17 @@ $grid.DefaultCellStyle.SelectionForeColor = $dark
 $grid.AlternatingRowsDefaultCellStyle.BackColor = [System.Drawing.Color]::FromArgb(248, 249, 250)
 
 $cols = @(
-    @("Email", "Email (full)", 300),
-    @("ProfileName", "Profile Name", 170),
-    @("AccountName", "Account Name", 140),
-    @("Subscription", "Subscription", 110),
-    @("Status", "Status", 90),
-    @("Note", "Note / Review", 180),
-    @("Folder", "Folder", 90)
+    @("Email", "Email (full)", 280),
+    @("ProfileName", "Profile Name", 150),
+    @("AccountName", "Account Name", 120),
+    @("Subscription", "Subscription", 100),
+    @("Status", "Status", 80),
+    @("Note", "Note / Review", 130),
+    @("Folder", "Folder", 80)
 )
 foreach ($c in $cols) {
     $col = New-Object System.Windows.Forms.DataGridViewTextBoxColumn
-    $col.Name = $c[0]; $col.HeaderText = $c[1]; $col.Width = $c[2]
+    $col.Name = $c[0]; $col.HeaderText = $c[1]; $col.FillWeight = $c[2]; $col.MinimumWidth = 60
     $col.SortMode = [System.Windows.Forms.DataGridViewColumnSortMode]::Automatic
     [void]$grid.Columns.Add($col)
 }
@@ -353,8 +355,8 @@ $form.Controls.Add($grid)
 
 # --- Edit panel (right) ---
 $panel = New-Object System.Windows.Forms.Panel
-$panel.Location = New-Object System.Drawing.Point(942, 120)
-$panel.Size = New-Object System.Drawing.Size(360, 620)
+$panel.Location = New-Object System.Drawing.Point(962, 120)
+$panel.Size = New-Object System.Drawing.Size(380, 620)
 $panel.AutoScroll = $false
 $panel.Anchor = "Top,Bottom,Right"
 $panel.BackColor = [System.Drawing.Color]::White
@@ -379,19 +381,19 @@ $selInfo = New-Object System.Windows.Forms.Label
 $selInfo.Text = "Select a profile"
 $selInfo.ForeColor = $muted
 $selInfo.Location = New-Object System.Drawing.Point(16, 44)
-$selInfo.Size = New-Object System.Drawing.Size(328, 38)
+$selInfo.Size = New-Object System.Drawing.Size(348, 38)
 $panel.Controls.Add($selInfo)
 
 Add-PanelLabel "Profile Name" 84 | Out-Null
 $nameBox = New-Object System.Windows.Forms.TextBox
 $nameBox.Location = New-Object System.Drawing.Point(16, 106)
-$nameBox.Size = New-Object System.Drawing.Size(328, 30)
+$nameBox.Size = New-Object System.Drawing.Size(348, 30)
 $panel.Controls.Add($nameBox)
 
 Add-PanelLabel "Subscription (type your own)" 144 | Out-Null
 $subBox = New-Object System.Windows.Forms.ComboBox
 $subBox.Location = New-Object System.Drawing.Point(16, 166)
-$subBox.Size = New-Object System.Drawing.Size(328, 30)
+$subBox.Size = New-Object System.Drawing.Size(348, 30)
 $subBox.DropDownStyle = [System.Windows.Forms.ComboBoxStyle]::DropDown
 $script:Options.Subscriptions | ForEach-Object { [void]$subBox.Items.Add($_) }
 $panel.Controls.Add($subBox)
@@ -399,7 +401,7 @@ $panel.Controls.Add($subBox)
 Add-PanelLabel "Status / Mark" 204 | Out-Null
 $statusBox = New-Object System.Windows.Forms.ComboBox
 $statusBox.Location = New-Object System.Drawing.Point(16, 226)
-$statusBox.Size = New-Object System.Drawing.Size(328, 30)
+$statusBox.Size = New-Object System.Drawing.Size(348, 30)
 $statusBox.DropDownStyle = [System.Windows.Forms.ComboBoxStyle]::DropDown
 $script:Options.Statuses | ForEach-Object { [void]$statusBox.Items.Add($_) }
 $panel.Controls.Add($statusBox)
@@ -407,7 +409,7 @@ $panel.Controls.Add($statusBox)
 Add-PanelLabel "Note / Review" 264 | Out-Null
 $noteBox = New-Object System.Windows.Forms.TextBox
 $noteBox.Location = New-Object System.Drawing.Point(16, 286)
-$noteBox.Size = New-Object System.Drawing.Size(328, 52)
+$noteBox.Size = New-Object System.Drawing.Size(348, 52)
 $noteBox.Multiline = $true
 $noteBox.ScrollBars = [System.Windows.Forms.ScrollBars]::Vertical
 $panel.Controls.Add($noteBox)
@@ -415,39 +417,39 @@ $panel.Controls.Add($noteBox)
 Add-PanelLabel "Password" 346 | Out-Null
 $passBox = New-Object System.Windows.Forms.TextBox
 $passBox.Location = New-Object System.Drawing.Point(16, 368)
-$passBox.Size = New-Object System.Drawing.Size(204, 30)
+$passBox.Size = New-Object System.Drawing.Size(216, 30)
 $passBox.UseSystemPasswordChar = $true
 $panel.Controls.Add($passBox)
-$showPassBtn = New-Button "Show" 228 368 56 $false
-$showPassBtn.Size = New-Object System.Drawing.Size(56, 30)
+$showPassBtn = New-Button "Show" 240 368 60 $false
+$showPassBtn.Size = New-Object System.Drawing.Size(60, 30)
 $panel.Controls.Add($showPassBtn)
-$copyPassBtn = New-Button "Copy" 290 368 54 $false
-$copyPassBtn.Size = New-Object System.Drawing.Size(54, 30)
+$copyPassBtn = New-Button "Copy" 306 368 58 $false
+$copyPassBtn.Size = New-Object System.Drawing.Size(58, 30)
 $panel.Controls.Add($copyPassBtn)
 
 Add-PanelLabel "Authenticator / 2FA Secret" 406 | Out-Null
 $authBox = New-Object System.Windows.Forms.TextBox
 $authBox.Location = New-Object System.Drawing.Point(16, 428)
-$authBox.Size = New-Object System.Drawing.Size(328, 30)
+$authBox.Size = New-Object System.Drawing.Size(348, 30)
 $panel.Controls.Add($authBox)
 
 Add-PanelLabel "Backup Codes" 466 | Out-Null
 $backupBox = New-Object System.Windows.Forms.TextBox
 $backupBox.Location = New-Object System.Drawing.Point(16, 488)
-$backupBox.Size = New-Object System.Drawing.Size(328, 56)
+$backupBox.Size = New-Object System.Drawing.Size(348, 56)
 $backupBox.Multiline = $true
 $backupBox.ScrollBars = [System.Windows.Forms.ScrollBars]::Vertical
 $panel.Controls.Add($backupBox)
 
-$saveBtn = New-Button "Save" 16 558 328 $true
-$saveBtn.Size = New-Object System.Drawing.Size(328, 40)
+$saveBtn = New-Button "Save" 16 558 348 $true
+$saveBtn.Size = New-Object System.Drawing.Size(348, 40)
 $panel.Controls.Add($saveBtn)
 
 $panelHint = New-Object System.Windows.Forms.Label
 $panelHint.Text = "Name also changes inside Chrome. Close Chrome before renaming. Password, 2FA and backup codes are encrypted for this Windows user."
 $panelHint.ForeColor = $muted
 $panelHint.Location = New-Object System.Drawing.Point(16, 606)
-$panelHint.Size = New-Object System.Drawing.Size(328, 36)
+$panelHint.Size = New-Object System.Drawing.Size(348, 36)
 $panel.Controls.Add($panelHint)
 
 
@@ -530,7 +532,7 @@ function Update-EditPanel {
     if ($grid.SelectedRows.Count -eq 0) { $script:selected = $null; return }
     $p = $grid.SelectedRows[0].Tag
     $script:selected = $p
-    $selInfo.Text = "$($p.Email)`r`n$($p.Folder)"
+    $selInfo.Text = "$($p.Email)  ($($p.Folder))"
     $nameBox.Text = $p.ProfileName
     $subBox.Text = $p.Subscription
     $statusBox.Text = $p.Status
