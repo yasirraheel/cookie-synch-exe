@@ -1,4 +1,4 @@
-# Chrome Profile Picker v9 - 22 Dec 2026
+# Chrome Profile Picker v10 - 22 Dec 2026
 # HD DPI aware UI, profile edit (name, subscription, status, note)
 
 # --- DPI awareness so the UI stays sharp ---
@@ -357,7 +357,7 @@ $grid.AutoSizeColumnsMode = [System.Windows.Forms.DataGridViewAutoSizeColumnsMod
 $grid.ScrollBars = [System.Windows.Forms.ScrollBars]::Vertical
 $grid.ColumnHeadersHeight = 36
 $grid.RowTemplate.Height = 32
-$grid.Font = New-Object System.Drawing.Font("Segoe UI", 10.5)
+$grid.Font = New-Object System.Drawing.Font("Segoe UI", 10)
 $grid.ColumnHeadersDefaultCellStyle.Font = New-Object System.Drawing.Font("Segoe UI", 10.5, [System.Drawing.FontStyle]::Bold)
 $grid.ColumnHeadersDefaultCellStyle.BackColor = [System.Drawing.Color]::FromArgb(241, 243, 244)
 $grid.ColumnHeadersDefaultCellStyle.ForeColor = $dark
@@ -367,17 +367,17 @@ $grid.DefaultCellStyle.SelectionForeColor = $dark
 $grid.AlternatingRowsDefaultCellStyle.BackColor = [System.Drawing.Color]::FromArgb(248, 249, 250)
 
 $cols = @(
-    @("Email", "Email", 280),
-    @("ProfileName", "Profile", 150),
+    @("Email", "Email", 250),
+    @("ProfileName", "Profile", 160),
     @("AccountName", "Account", 120),
     @("Subscription", "Plan", 90),
     @("Status", "Status", 80),
     @("Note", "Note", 120),
-    @("Folder", "Folder", 80)
+    @("Folder", "Folder", 115)
 )
 foreach ($c in $cols) {
     $col = New-Object System.Windows.Forms.DataGridViewTextBoxColumn
-    $col.Name = $c[0]; $col.HeaderText = $c[1]; $col.FillWeight = $c[2]; $col.MinimumWidth = 60
+    $col.Name = $c[0]; $col.HeaderText = $c[1]; $col.FillWeight = $c[2]; $col.MinimumWidth = 55
     $col.SortMode = [System.Windows.Forms.DataGridViewColumnSortMode]::Automatic
     [void]$grid.Columns.Add($col)
 }
@@ -463,6 +463,7 @@ $panelHint = New-Object System.Windows.Forms.Label
 $panelHint.Text = "Close Chrome before renaming. Credentials are encrypted for this Windows user."
 $panelHint.ForeColor = $muted
 $panelHint.Location = New-Object System.Drawing.Point(16, 606)
+$panelHint.Visible = $false
 $panelHint.Size = New-Object System.Drawing.Size(348, 36)
 $panel.Controls.Add($panelHint)
 
