@@ -1,4 +1,4 @@
-# Chrome Profile Picker v18 - 22 Dec 2026
+# Chrome Profile Picker v19 - 22 Dec 2026
 # HD DPI aware UI, profile edit (name, subscription, status, note)
 
 # --- DPI awareness so the UI stays sharp ---
@@ -424,13 +424,23 @@ $nameInput = New-SpellInput $panel 16 106 348 30 $false $false
 $nameBox = $nameInput.Box
 
 Add-PanelLabel "Subscription (type your own)" 144 | Out-Null
-$subInput = New-SpellInput $panel 16 166 348 30 $false $true
-$subBox = $subInput.Box
+$subBox = New-Object System.Windows.Forms.ComboBox
+$subBox.Location = New-Object System.Drawing.Point(16, 166)
+$subBox.Size = New-Object System.Drawing.Size(348, 30)
+$subBox.DropDownStyle = [System.Windows.Forms.ComboBoxStyle]::DropDown
+$subBox.FlatStyle = [System.Windows.Forms.FlatStyle]::Flat
+$panel.Controls.Add($subBox)
+$subInput = [PSCustomObject]@{ Box = $subBox; Host = $subBox }
 $script:Options.Subscriptions | ForEach-Object { [void]$subBox.Items.Add($_) }
 
 Add-PanelLabel "Status / Mark" 204 | Out-Null
-$statusInput = New-SpellInput $panel 16 226 348 30 $false $true
-$statusBox = $statusInput.Box
+$statusBox = New-Object System.Windows.Forms.ComboBox
+$statusBox.Location = New-Object System.Drawing.Point(16, 226)
+$statusBox.Size = New-Object System.Drawing.Size(348, 30)
+$statusBox.DropDownStyle = [System.Windows.Forms.ComboBoxStyle]::DropDown
+$statusBox.FlatStyle = [System.Windows.Forms.FlatStyle]::Flat
+$panel.Controls.Add($statusBox)
+$statusInput = [PSCustomObject]@{ Box = $statusBox; Host = $statusBox }
 $script:Options.Statuses | ForEach-Object { [void]$statusBox.Items.Add($_) }
 
 Add-PanelLabel "Note / Review" 264 | Out-Null
@@ -687,8 +697,8 @@ $script:EditMode = $false
 function Set-EditMode($on) {
     $script:EditMode = $on
     foreach ($b in @($nameBox, $noteBox, $authBox, $backupBox)) { $b.IsReadOnly = -not $on }
-    $subBox.IsEnabled = $on
-    $statusBox.IsEnabled = $on
+    $subBox.Enabled = $on
+    $statusBox.Enabled = $on
     $passBox.ReadOnly = -not $on
     $saveBtn.Enabled = $on
     $editBtn.Text = if ($on) { "Cancel" } else { "Edit" }
@@ -794,13 +804,9 @@ function Apply-Theme {
     }
     $wpfBg = New-Object System.Windows.Media.SolidColorBrush([System.Windows.Media.Color]::FromArgb($surfaceAlt.A, $surfaceAlt.R, $surfaceAlt.G, $surfaceAlt.B))
     $wpfFg = New-Object System.Windows.Media.SolidColorBrush([System.Windows.Media.Color]::FromArgb($text.A, $text.R, $text.G, $text.B))
-    foreach ($wb in @($search, $nameBox, $subBox, $statusBox, $noteBox, $authBox, $backupBox)) {
+    foreach ($wb in @($search, $nameBox, $noteBox, $authBox, $backupBox)) {
         $wb.Background = $wpfBg; $wb.Foreground = $wpfFg
         if ($wb -is [System.Windows.Controls.TextBox]) { $wb.CaretBrush = $wpfFg }
-    }
-    if ($darkMode) {
-        $comboFg = New-Object System.Windows.Media.SolidColorBrush([System.Windows.Media.Color]::FromArgb(255, 32, 33, 36))
-        $subBox.Foreground = $comboFg; $statusBox.Foreground = $comboFg
     }
     foreach ($b in @($refreshBtn, $themeBtn, $showPassBtn, $copyPassBtn, $editBtn)) {
         $b.BackColor = $surface; $b.ForeColor = $text; $b.FlatAppearance.BorderColor = $border
