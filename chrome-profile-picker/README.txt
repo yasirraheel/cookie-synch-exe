@@ -1,4 +1,4 @@
-Chrome Profile Picker v4 - 22 Dec 2026
+Chrome Profile Picker v5 - 22 Dec 2026
 
 How to run:
 1. Extract the zip.
@@ -10,8 +10,8 @@ How to run:
 
 How to edit:
 1. Select a profile in the list. Its details appear in the edit panel on the right.
-2. Change the Profile Name, type the Subscription (Standard, Pro, or anything), mark the Status (Sold, Available, Reserved, Personal, etc.). Any status or subscription you type yourself is saved and appears in the dropdown next time, and write a Note / Review.
-3. Click "Save". Subscription, status and note are saved in profile-data.json in this folder.
+2. Change the Profile Name, type the Subscription (Standard, Pro, or anything), mark the Status (Sold, Available, Reserved, Personal, etc.). Any status or subscription you type yourself is saved and appears in the dropdown next time, write a Note / Review, and store the Password, Authenticator / 2FA Secret and Backup Codes.
+3. Click "Save". Subscription, status and note are saved in profile-data.json in this folder. Password, 2FA secret and backup codes are encrypted with Windows DPAPI for this Windows user before saving, never plain text. They only open on this Windows account, so keep your own backup elsewhere too.
 4. The name also changes inside Chrome. Best to close Chrome before renaming, otherwise Chrome may write the old name back.
 5. Profiles with no email signed in still show their saved name. If the Chrome name is a default, the account name is shown, and you can type your own name and save it.
 

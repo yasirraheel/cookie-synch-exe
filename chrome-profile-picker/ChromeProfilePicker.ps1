@@ -1,4 +1,4 @@
-# Chrome Profile Picker v4 - 22 Dec 2026
+# Chrome Profile Picker v5 - 22 Dec 2026
 # HD DPI aware UI, profile edit (name, subscription, status, note)
 
 # --- DPI awareness so the UI stays sharp ---
@@ -18,6 +18,7 @@ public class DpiHelper {
 
 Add-Type -AssemblyName System.Windows.Forms
 Add-Type -AssemblyName System.Drawing
+Add-Type -AssemblyName System.Security
 [System.Windows.Forms.Application]::EnableVisualStyles()
 [System.Windows.Forms.Application]::SetCompatibleTextRenderingDefault($false)
 
@@ -55,6 +56,23 @@ function Write-JsonFile($path, $obj) {
     [System.IO.File]::WriteAllText($path, $json, (New-Object System.Text.UTF8Encoding($false)))
 }
 
+# Credentials are encrypted with Windows DPAPI (tied to this Windows user),
+# never stored as plain text.
+function Protect-Text($plain) {
+    if (-not $plain) { return "" }
+    $bytes = [System.Text.Encoding]::UTF8.GetBytes($plain)
+    $enc = [System.Security.Cryptography.ProtectedData]::Protect($bytes, $null, [System.Security.Cryptography.DataProtectionScope]::CurrentUser)
+    return [Convert]::ToBase64String($enc)
+}
+function Unprotect-Text($b64) {
+    if (-not $b64) { return "" }
+    try {
+        $enc = [Convert]::FromBase64String($b64)
+        $bytes = [System.Security.Cryptography.ProtectedData]::Unprotect($enc, $null, [System.Security.Cryptography.DataProtectionScope]::CurrentUser)
+        return [System.Text.Encoding]::UTF8.GetString($bytes)
+    } catch { return "" }
+}
+
 # --- Saved details: subscription, status, note, custom name ---
 function Load-Meta {
     $meta = @{}
@@ -66,6 +84,9 @@ function Load-Meta {
                 Status       = [string]$prop.Value.status
                 Note         = [string]$prop.Value.note
                 CustomName   = [string]$prop.Value.customName
+                PasswordEnc  = [string]$prop.Value.passwordEnc
+                AuthEnc      = [string]$prop.Value.authEnc
+                BackupEnc    = [string]$prop.Value.backupEnc
             }
         }
     }
@@ -80,6 +101,9 @@ function Save-Meta($meta) {
             status       = $meta[$key].Status
             note         = $meta[$key].Note
             customName   = $meta[$key].CustomName
+            passwordEnc  = $meta[$key].PasswordEnc
+            authEnc      = $meta[$key].AuthEnc
+            backupEnc    = $meta[$key].BackupEnc
         }
     }
     Write-JsonFile $script:DataFile ([PSCustomObject]$out)
@@ -159,9 +183,11 @@ function Get-Profiles {
 
         $m = $script:Meta[$folder]
         $customName = ""; $subscription = ""; $status = ""; $note = ""
+        $passwordEnc = ""; $authEnc = ""; $backupEnc = ""
         if ($m) {
             $customName = $m.CustomName; $subscription = $m.Subscription
             $status = $m.Status; $note = $m.Note
+            $passwordEnc = $m.PasswordEnc; $authEnc = $m.AuthEnc; $backupEnc = $m.BackupEnc
         }
 
         # Display name: custom name first, then the real Chrome name,
@@ -182,6 +208,7 @@ function Get-Profiles {
             AccountName = $accountName; Folder = $folder; SortKey = $sortKey
             Subscription = $subscription; Status = $status; Note = $note
             CustomName = $customName
+            PasswordEnc = $passwordEnc; AuthEnc = $authEnc; BackupEnc = $backupEnc
         })
     }
     return @($result | Sort-Object SortKey)
@@ -222,7 +249,7 @@ $muted = [System.Drawing.Color]::FromArgb(95, 99, 104)
 
 $form = New-Object System.Windows.Forms.Form
 $form.Text = "Chrome Profile Picker"
-$form.Size = New-Object System.Drawing.Size(1240, 720)
+$form.Size = New-Object System.Drawing.Size(1240, 800)
 $form.StartPosition = "CenterScreen"
 $form.MinimumSize = New-Object System.Drawing.Size(980, 560)
 $form.BackColor = $bg
@@ -284,7 +311,7 @@ $form.Controls.Add($openBtn)
 # --- Table ---
 $grid = New-Object System.Windows.Forms.DataGridView
 $grid.Location = New-Object System.Drawing.Point(18, 120)
-$grid.Size = New-Object System.Drawing.Size(850, 500)
+$grid.Size = New-Object System.Drawing.Size(850, 620)
 $grid.Anchor = "Top,Bottom,Left,Right"
 $grid.BackgroundColor = [System.Drawing.Color]::White
 $grid.BorderStyle = [System.Windows.Forms.BorderStyle]::FixedSingle
@@ -327,7 +354,8 @@ $form.Controls.Add($grid)
 # --- Edit panel (right) ---
 $panel = New-Object System.Windows.Forms.Panel
 $panel.Location = New-Object System.Drawing.Point(882, 120)
-$panel.Size = New-Object System.Drawing.Size(330, 500)
+$panel.Size = New-Object System.Drawing.Size(330, 620)
+$panel.AutoScroll = $true
 $panel.Anchor = "Top,Bottom,Right"
 $panel.BackColor = [System.Drawing.Color]::White
 $panel.BorderStyle = [System.Windows.Forms.BorderStyle]::FixedSingle
@@ -379,24 +407,51 @@ $panel.Controls.Add($statusBox)
 Add-PanelLabel "Note / Review" 278 | Out-Null
 $noteBox = New-Object System.Windows.Forms.TextBox
 $noteBox.Location = New-Object System.Drawing.Point(16, 302)
-$noteBox.Size = New-Object System.Drawing.Size(298, 96)
+$noteBox.Size = New-Object System.Drawing.Size(298, 64)
 $noteBox.Multiline = $true
 $noteBox.ScrollBars = [System.Windows.Forms.ScrollBars]::Vertical
 $panel.Controls.Add($noteBox)
 
-$saveBtn = New-Button "Save" 16 412 298 $true
+Add-PanelLabel "Password" 378 | Out-Null
+$passBox = New-Object System.Windows.Forms.TextBox
+$passBox.Location = New-Object System.Drawing.Point(16, 402)
+$passBox.Size = New-Object System.Drawing.Size(196, 30)
+$passBox.UseSystemPasswordChar = $true
+$panel.Controls.Add($passBox)
+$showPassBtn = New-Button "Show" 220 402 44 $false
+$showPassBtn.Size = New-Object System.Drawing.Size(44, 30)
+$panel.Controls.Add($showPassBtn)
+$copyPassBtn = New-Button "Copy" 270 402 44 $false
+$copyPassBtn.Size = New-Object System.Drawing.Size(44, 30)
+$panel.Controls.Add($copyPassBtn)
+
+Add-PanelLabel "Authenticator / 2FA Secret" 442 | Out-Null
+$authBox = New-Object System.Windows.Forms.TextBox
+$authBox.Location = New-Object System.Drawing.Point(16, 466)
+$authBox.Size = New-Object System.Drawing.Size(298, 30)
+$panel.Controls.Add($authBox)
+
+Add-PanelLabel "Backup Codes" 506 | Out-Null
+$backupBox = New-Object System.Windows.Forms.TextBox
+$backupBox.Location = New-Object System.Drawing.Point(16, 530)
+$backupBox.Size = New-Object System.Drawing.Size(298, 64)
+$backupBox.Multiline = $true
+$backupBox.ScrollBars = [System.Windows.Forms.ScrollBars]::Vertical
+$panel.Controls.Add($backupBox)
+
+$saveBtn = New-Button "Save" 16 606 298 $true
 $saveBtn.Size = New-Object System.Drawing.Size(298, 40)
 $panel.Controls.Add($saveBtn)
 
 $panelHint = New-Object System.Windows.Forms.Label
-$panelHint.Text = "The name also changes inside Chrome. Best to close Chrome before renaming."
+$panelHint.Text = "Name also changes inside Chrome. Close Chrome before renaming. Password, 2FA and backup codes are encrypted for this Windows user."
 $panelHint.ForeColor = $muted
-$panelHint.Location = New-Object System.Drawing.Point(16, 460)
+$panelHint.Location = New-Object System.Drawing.Point(16, 654)
 $panelHint.Size = New-Object System.Drawing.Size(298, 36)
 $panel.Controls.Add($panelHint)
 
 $statusLabel = New-Object System.Windows.Forms.Label
-$statusLabel.Location = New-Object System.Drawing.Point(18, 632)
+$statusLabel.Location = New-Object System.Drawing.Point(18, 752)
 $statusLabel.Size = New-Object System.Drawing.Size(1194, 26)
 $statusLabel.Anchor = "Bottom,Left,Right"
 $statusLabel.ForeColor = $muted
@@ -472,6 +527,11 @@ function Update-EditPanel {
     $subBox.Text = $p.Subscription
     $statusBox.Text = $p.Status
     $noteBox.Text = $p.Note
+    $passBox.Text = Unprotect-Text $p.PasswordEnc
+    $passBox.UseSystemPasswordChar = $true
+    $showPassBtn.Text = "Show"
+    $authBox.Text = Unprotect-Text $p.AuthEnc
+    $backupBox.Text = Unprotect-Text $p.BackupEnc
 }
 
 function Open-Selected {
@@ -498,6 +558,9 @@ function Save-Selected {
         Status       = $statusBox.Text.Trim()
         Note         = $noteBox.Text.Trim()
         CustomName   = $newName
+        PasswordEnc  = Protect-Text $passBox.Text
+        AuthEnc      = Protect-Text $authBox.Text.Trim()
+        BackupEnc    = Protect-Text $backupBox.Text.Trim()
     }
     Save-Meta $script:Meta
     $script:Options.Subscriptions = Add-Option $script:Options.Subscriptions $subBox.Text.Trim()
@@ -533,6 +596,13 @@ $search.Add_TextChanged({ Show-Profiles })
 $refreshBtn.Add_Click({ Load-Profiles })
 $openBtn.Add_Click({ Open-Selected })
 $saveBtn.Add_Click({ Save-Selected })
+$showPassBtn.Add_Click({
+    $passBox.UseSystemPasswordChar = -not $passBox.UseSystemPasswordChar
+    $showPassBtn.Text = if ($passBox.UseSystemPasswordChar) { "Show" } else { "Hide" }
+})
+$copyPassBtn.Add_Click({
+    if ($passBox.Text) { [System.Windows.Forms.Clipboard]::SetText($passBox.Text); $statusLabel.Text = "Password copied." }
+})
 $grid.Add_SelectionChanged({ Update-EditPanel })
 $grid.Add_CellDoubleClick({ Open-Selected })
 $grid.Add_KeyDown({
