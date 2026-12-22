@@ -1,6 +1,30 @@
+# Chrome Profile Picker v2 - 22 Dec 2026
+# HD DPI aware UI, profile edit (name, subscription, status, note)
+
+# --- DPI awareness, taake UI blur na ho ---
+try {
+    Add-Type @"
+using System;
+using System.Runtime.InteropServices;
+public class DpiHelper {
+    [DllImport("user32.dll")]
+    public static extern bool SetProcessDPIAware();
+    [DllImport("shcore.dll")]
+    public static extern int SetProcessDpiAwareness(int value);
+}
+"@
+    try { [void][DpiHelper]::SetProcessDpiAwareness(2) } catch { [void][DpiHelper]::SetProcessDPIAware() }
+} catch {}
+
 Add-Type -AssemblyName System.Windows.Forms
 Add-Type -AssemblyName System.Drawing
 [System.Windows.Forms.Application]::EnableVisualStyles()
+[System.Windows.Forms.Application]::SetCompatibleTextRenderingDefault($false)
+
+$script:ScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
+if (-not $script:ScriptDir) { $script:ScriptDir = (Get-Location).Path }
+$script:DataFile = Join-Path $script:ScriptDir "profile-data.json"
+$script:UserData = Join-Path $env:LOCALAPPDATA "Google\Chrome\User Data"
 
 function Get-ChromeExe {
     $paths = @(
@@ -20,27 +44,61 @@ function Read-JsonFile($path) {
     if (-not (Test-Path $path)) { return $null }
     try {
         $text = [System.IO.File]::ReadAllText($path, [System.Text.Encoding]::UTF8)
+        if (-not $text.Trim()) { return $null }
         return $text | ConvertFrom-Json
     } catch { return $null }
 }
 
-function Get-Profiles {
-    $userData = Join-Path $env:LOCALAPPDATA "Google\Chrome\User Data"
-    $result = New-Object System.Collections.ArrayList
-    if (-not (Test-Path $userData)) { return $result }
+function Write-JsonFile($path, $obj) {
+    $json = $obj | ConvertTo-Json -Depth 20
+    [System.IO.File]::WriteAllText($path, $json, (New-Object System.Text.UTF8Encoding($false)))
+}
 
-    $localState = Read-JsonFile (Join-Path $userData "Local State")
+# --- Apni saved details: subscription, status, note, custom naam ---
+function Load-Meta {
+    $meta = @{}
+    $obj = Read-JsonFile $script:DataFile
+    if ($obj) {
+        foreach ($prop in $obj.PSObject.Properties) {
+            $meta[$prop.Name] = @{
+                Subscription = [string]$prop.Value.subscription
+                Status       = [string]$prop.Value.status
+                Note         = [string]$prop.Value.note
+                CustomName   = [string]$prop.Value.customName
+            }
+        }
+    }
+    return $meta
+}
+
+function Save-Meta($meta) {
+    $out = [ordered]@{}
+    foreach ($key in ($meta.Keys | Sort-Object)) {
+        $out[$key] = [ordered]@{
+            subscription = $meta[$key].Subscription
+            status       = $meta[$key].Status
+            note         = $meta[$key].Note
+            customName   = $meta[$key].CustomName
+        }
+    }
+    Write-JsonFile $script:DataFile ([PSCustomObject]$out)
+}
+
+$script:Meta = Load-Meta
+
+function Get-Profiles {
+    $result = New-Object System.Collections.ArrayList
+    if (-not (Test-Path $script:UserData)) { return $result }
+
+    $localState = Read-JsonFile (Join-Path $script:UserData "Local State")
     $infoCache = $null
     if ($localState -and $localState.profile -and $localState.profile.info_cache) {
         $infoCache = $localState.profile.info_cache
     }
 
     $folders = @()
-    if ($infoCache) {
-        $folders = @($infoCache.PSObject.Properties.Name)
-    }
-    # Also catch any profile folder not present in info_cache
-    Get-ChildItem $userData -Directory -ErrorAction SilentlyContinue | ForEach-Object {
+    if ($infoCache) { $folders = @($infoCache.PSObject.Properties.Name) }
+    Get-ChildItem $script:UserData -Directory -ErrorAction SilentlyContinue | ForEach-Object {
         if (($_.Name -eq "Default" -or $_.Name -match "^Profile \d+$") -and ($folders -notcontains $_.Name)) {
             $folders += $_.Name
         }
@@ -50,149 +108,383 @@ function Get-Profiles {
         $info = $null
         if ($infoCache) { $info = $infoCache.$folder }
 
-        $email = ""
-        $accountName = ""
-        $profileName = ""
-
+        $email = ""; $accountName = ""; $chromeName = ""; $isDefaultName = $true
         if ($info) {
             if ($info.user_name) { $email = [string]$info.user_name }
             if ($info.gaia_name) { $accountName = [string]$info.gaia_name }
-            if ($info.name) { $profileName = [string]$info.name }
+            if ($info.name) { $chromeName = [string]$info.name }
+            if ($null -ne $info.is_using_default_name) { $isDefaultName = [bool]$info.is_using_default_name }
+            if (-not $accountName -and $info.gaia_given_name) { $accountName = [string]$info.gaia_given_name }
         }
 
-        $prefs = Read-JsonFile (Join-Path (Join-Path $userData $folder) "Preferences")
-        if ($prefs) {
-            if ($prefs.profile -and $prefs.profile.name) { $profileName = [string]$prefs.profile.name }
-            if ($prefs.account_info -and $prefs.account_info.Count -gt 0) {
-                $acc = $prefs.account_info[0]
-                if ($acc.email) { $email = [string]$acc.email }
-                if ($acc.full_name) { $accountName = [string]$acc.full_name }
+        # Preferences aur Secure Preferences dono check karo, naam kahin bhi ho sakta hai
+        foreach ($prefFile in @("Preferences", "Secure Preferences")) {
+            $prefs = Read-JsonFile (Join-Path (Join-Path $script:UserData $folder) $prefFile)
+            if (-not $prefs) { continue }
+            if ($prefs.profile -and $prefs.profile.name) {
+                $pn = [string]$prefs.profile.name
+                if ($pn -and $pn -ne "Your Chrome" -and $pn -ne "Person 1") { $chromeName = $pn; $isDefaultName = $false }
+                elseif (-not $chromeName) { $chromeName = $pn }
+            }
+            if ($prefs.account_info -and @($prefs.account_info).Count -gt 0) {
+                foreach ($acc in @($prefs.account_info)) {
+                    if ($acc.email -and -not $email) { $email = [string]$acc.email }
+                    if ($acc.full_name -and -not $accountName) { $accountName = [string]$acc.full_name }
+                }
             }
         }
 
+        $m = $script:Meta[$folder]
+        $customName = ""; $subscription = ""; $status = ""; $note = ""
+        if ($m) {
+            $customName = $m.CustomName; $subscription = $m.Subscription
+            $status = $m.Status; $note = $m.Note
+        }
+
+        # Dikhane wala naam: pehle apna rakha naam, phir Chrome ka asal naam,
+        # phir account naam. "Your Chrome" jaisa default naam nahi dikhayenge.
+        $displayName = $customName
+        if (-not $displayName -and $chromeName -and -not $isDefaultName) { $displayName = $chromeName }
+        if (-not $displayName) { $displayName = $accountName }
+        if (-not $displayName -and $chromeName) { $displayName = $chromeName }
+        if (-not $displayName) { $displayName = $folder }
         if (-not $email) { $email = "(koi email login nahi)" }
-        if (-not $profileName) { $profileName = $folder }
 
         $sortKey = 9999
         if ($folder -eq "Default") { $sortKey = 0 }
         elseif ($folder -match "^Profile (\d+)$") { $sortKey = [int]$Matches[1] }
 
         [void]$result.Add([PSCustomObject]@{
-            Email = $email
-            ProfileName = $profileName
-            AccountName = $accountName
-            Folder = $folder
-            SortKey = $sortKey
+            Email = $email; ProfileName = $displayName; ChromeName = $chromeName
+            AccountName = $accountName; Folder = $folder; SortKey = $sortKey
+            Subscription = $subscription; Status = $status; Note = $note
+            CustomName = $customName
         })
     }
     return @($result | Sort-Object SortKey)
 }
 
+# Chrome ke andar asal profile naam badlo (Local State + Preferences)
+function Set-ChromeProfileName($folder, $newName) {
+    $changed = $false
+    # Local State
+    $lsPath = Join-Path $script:UserData "Local State"
+    $ls = Read-JsonFile $lsPath
+    if ($ls -and $ls.profile -and $ls.profile.info_cache -and $ls.profile.info_cache.$folder) {
+        if (-not (Test-Path "$lsPath.bak-picker")) { Copy-Item $lsPath "$lsPath.bak-picker" -ErrorAction SilentlyContinue }
+        $ls.profile.info_cache.$folder.name = $newName
+        $ls.profile.info_cache.$folder.is_using_default_name = $false
+        Write-JsonFile $lsPath $ls
+        $changed = $true
+    }
+    # Preferences
+    $prefPath = Join-Path (Join-Path $script:UserData $folder) "Preferences"
+    $prefs = Read-JsonFile $prefPath
+    if ($prefs) {
+        if (-not (Test-Path "$prefPath.bak-picker")) { Copy-Item $prefPath "$prefPath.bak-picker" -ErrorAction SilentlyContinue }
+        if (-not $prefs.profile) { $prefs | Add-Member -NotePropertyName profile -NotePropertyValue ([PSCustomObject]@{}) }
+        if ($prefs.profile.PSObject.Properties.Name -contains "name") { $prefs.profile.name = $newName }
+        else { $prefs.profile | Add-Member -NotePropertyName name -NotePropertyValue $newName }
+        Write-JsonFile $prefPath $prefs
+        $changed = $true
+    }
+    return $changed
+}
+
+# ---------------- UI ----------------
+$bg = [System.Drawing.Color]::FromArgb(245, 247, 250)
+$accent = [System.Drawing.Color]::FromArgb(26, 115, 232)
+$dark = [System.Drawing.Color]::FromArgb(32, 33, 36)
+$muted = [System.Drawing.Color]::FromArgb(95, 99, 104)
+
 $form = New-Object System.Windows.Forms.Form
 $form.Text = "Chrome Profile Picker"
-$form.Size = New-Object System.Drawing.Size(980, 640)
+$form.Size = New-Object System.Drawing.Size(1240, 720)
 $form.StartPosition = "CenterScreen"
-$form.MinimumSize = New-Object System.Drawing.Size(760, 480)
-$form.Font = New-Object System.Drawing.Font("Segoe UI", 11)
+$form.MinimumSize = New-Object System.Drawing.Size(980, 560)
+$form.BackColor = $bg
+$form.Font = New-Object System.Drawing.Font("Segoe UI", 10.5)
+$form.AutoScaleMode = [System.Windows.Forms.AutoScaleMode]::Dpi
 
 $title = New-Object System.Windows.Forms.Label
-$title.Text = "Chrome Profiles - email par double click karo, profile khul jaye ga"
-$title.Font = New-Object System.Drawing.Font("Segoe UI", 14, [System.Drawing.FontStyle]::Bold)
-$title.Location = New-Object System.Drawing.Point(14, 10)
+$title.Text = "Chrome Profiles"
+$title.Font = New-Object System.Drawing.Font("Segoe UI", 18, [System.Drawing.FontStyle]::Bold)
+$title.ForeColor = $dark
+$title.Location = New-Object System.Drawing.Point(18, 12)
 $title.AutoSize = $true
 $form.Controls.Add($title)
 
-$searchLabel = New-Object System.Windows.Forms.Label
-$searchLabel.Text = "Search:"
-$searchLabel.Location = New-Object System.Drawing.Point(14, 52)
-$searchLabel.AutoSize = $true
-$form.Controls.Add($searchLabel)
+$subtitle = New-Object System.Windows.Forms.Label
+$subtitle.Text = "Double click par profile khule ga. Right side se naam, subscription, status aur note edit karo."
+$subtitle.ForeColor = $muted
+$subtitle.Location = New-Object System.Drawing.Point(20, 48)
+$subtitle.AutoSize = $true
+$form.Controls.Add($subtitle)
 
 $search = New-Object System.Windows.Forms.TextBox
-$search.Location = New-Object System.Drawing.Point(80, 48)
-$search.Size = New-Object System.Drawing.Size(420, 28)
+$search.Location = New-Object System.Drawing.Point(18, 78)
+$search.Size = New-Object System.Drawing.Size(430, 30)
+$search.Font = New-Object System.Drawing.Font("Segoe UI", 11)
 $form.Controls.Add($search)
 
-$refreshBtn = New-Object System.Windows.Forms.Button
-$refreshBtn.Text = "Refresh"
-$refreshBtn.Location = New-Object System.Drawing.Point(512, 47)
-$refreshBtn.Size = New-Object System.Drawing.Size(100, 30)
-$form.Controls.Add($refreshBtn)
+$searchHint = New-Object System.Windows.Forms.Label
+$searchHint.Text = "Search: email, naam, subscription, note..."
+$searchHint.ForeColor = $muted
+$searchHint.Location = New-Object System.Drawing.Point(456, 84)
+$searchHint.AutoSize = $true
+$form.Controls.Add($searchHint)
 
-$openBtn = New-Object System.Windows.Forms.Button
-$openBtn.Text = "Profile Kholain"
-$openBtn.Font = New-Object System.Drawing.Font("Segoe UI", 11, [System.Drawing.FontStyle]::Bold)
-$openBtn.Location = New-Object System.Drawing.Point(622, 47)
-$openBtn.Size = New-Object System.Drawing.Size(150, 30)
+function New-Button($text, $x, $y, $w, $primary) {
+    $b = New-Object System.Windows.Forms.Button
+    $b.Text = $text
+    $b.Location = New-Object System.Drawing.Point($x, $y)
+    $b.Size = New-Object System.Drawing.Size($w, 34)
+    $b.FlatStyle = [System.Windows.Forms.FlatStyle]::Flat
+    $b.FlatAppearance.BorderSize = 1
+    if ($primary) {
+        $b.BackColor = $accent; $b.ForeColor = [System.Drawing.Color]::White
+        $b.FlatAppearance.BorderColor = $accent
+        $b.Font = New-Object System.Drawing.Font("Segoe UI", 10.5, [System.Drawing.FontStyle]::Bold)
+    } else {
+        $b.BackColor = [System.Drawing.Color]::White; $b.ForeColor = $dark
+        $b.FlatAppearance.BorderColor = [System.Drawing.Color]::FromArgb(218, 220, 224)
+    }
+    $b.Cursor = [System.Windows.Forms.Cursors]::Hand
+    return $b
+}
+
+$refreshBtn = New-Button "Refresh" 700 76 110 $false
+$form.Controls.Add($refreshBtn)
+$openBtn = New-Button "Profile Kholain" 820 76 160 $true
 $form.Controls.Add($openBtn)
 
-$list = New-Object System.Windows.Forms.ListView
-$list.Location = New-Object System.Drawing.Point(14, 90)
-$list.Size = New-Object System.Drawing.Size(940, 470)
-$list.Anchor = "Top,Bottom,Left,Right"
-$list.View = "Details"
-$list.FullRowSelect = $true
-$list.GridLines = $true
-$list.HideSelection = $false
-$list.Font = New-Object System.Drawing.Font("Segoe UI", 12)
-[void]$list.Columns.Add("Email (poori)", 430)
-[void]$list.Columns.Add("Profile Name", 230)
-[void]$list.Columns.Add("Account Name", 170)
-[void]$list.Columns.Add("Folder", 110)
-$form.Controls.Add($list)
+# --- Table ---
+$grid = New-Object System.Windows.Forms.DataGridView
+$grid.Location = New-Object System.Drawing.Point(18, 120)
+$grid.Size = New-Object System.Drawing.Size(850, 500)
+$grid.Anchor = "Top,Bottom,Left,Right"
+$grid.BackgroundColor = [System.Drawing.Color]::White
+$grid.BorderStyle = [System.Windows.Forms.BorderStyle]::FixedSingle
+$grid.GridColor = [System.Drawing.Color]::FromArgb(232, 234, 237)
+$grid.RowHeadersVisible = $false
+$grid.AllowUserToAddRows = $false
+$grid.AllowUserToDeleteRows = $false
+$grid.ReadOnly = $true
+$grid.SelectionMode = [System.Windows.Forms.DataGridViewSelectionMode]::FullRowSelect
+$grid.MultiSelect = $false
+$grid.AutoSizeColumnsMode = [System.Windows.Forms.DataGridViewAutoSizeColumnsMode]::None
+$grid.ColumnHeadersHeight = 36
+$grid.RowTemplate.Height = 32
+$grid.Font = New-Object System.Drawing.Font("Segoe UI", 10.5)
+$grid.ColumnHeadersDefaultCellStyle.Font = New-Object System.Drawing.Font("Segoe UI", 10.5, [System.Drawing.FontStyle]::Bold)
+$grid.ColumnHeadersDefaultCellStyle.BackColor = [System.Drawing.Color]::FromArgb(241, 243, 244)
+$grid.ColumnHeadersDefaultCellStyle.ForeColor = $dark
+$grid.EnableHeadersVisualStyles = $false
+$grid.DefaultCellStyle.SelectionBackColor = [System.Drawing.Color]::FromArgb(210, 227, 252)
+$grid.DefaultCellStyle.SelectionForeColor = $dark
+$grid.AlternatingRowsDefaultCellStyle.BackColor = [System.Drawing.Color]::FromArgb(248, 249, 250)
 
-$status = New-Object System.Windows.Forms.Label
-$status.Location = New-Object System.Drawing.Point(14, 570)
-$status.Size = New-Object System.Drawing.Size(940, 24)
-$status.Anchor = "Bottom,Left,Right"
-$form.Controls.Add($status)
+$cols = @(
+    @("Email", "Email (poori)", 300),
+    @("ProfileName", "Profile Name", 170),
+    @("AccountName", "Account Name", 140),
+    @("Subscription", "Subscription", 110),
+    @("Status", "Status", 90),
+    @("Note", "Note / Review", 180),
+    @("Folder", "Folder", 90)
+)
+foreach ($c in $cols) {
+    $col = New-Object System.Windows.Forms.DataGridViewTextBoxColumn
+    $col.Name = $c[0]; $col.HeaderText = $c[1]; $col.Width = $c[2]
+    $col.SortMode = [System.Windows.Forms.DataGridViewColumnSortMode]::Automatic
+    [void]$grid.Columns.Add($col)
+}
+$form.Controls.Add($grid)
+
+# --- Edit panel (right) ---
+$panel = New-Object System.Windows.Forms.Panel
+$panel.Location = New-Object System.Drawing.Point(882, 120)
+$panel.Size = New-Object System.Drawing.Size(330, 500)
+$panel.Anchor = "Top,Bottom,Right"
+$panel.BackColor = [System.Drawing.Color]::White
+$panel.BorderStyle = [System.Windows.Forms.BorderStyle]::FixedSingle
+$form.Controls.Add($panel)
+
+function Add-PanelLabel($text, $y) {
+    $l = New-Object System.Windows.Forms.Label
+    $l.Text = $text
+    $l.Font = New-Object System.Drawing.Font("Segoe UI", 10, [System.Drawing.FontStyle]::Bold)
+    $l.ForeColor = $dark
+    $l.Location = New-Object System.Drawing.Point(16, $y)
+    $l.AutoSize = $true
+    $panel.Controls.Add($l)
+    return $l
+}
+
+$panelTitle = Add-PanelLabel "Profile Edit Karo" 14
+$panelTitle.Font = New-Object System.Drawing.Font("Segoe UI", 13, [System.Drawing.FontStyle]::Bold)
+
+$selInfo = New-Object System.Windows.Forms.Label
+$selInfo.Text = "Koi profile select karo"
+$selInfo.ForeColor = $muted
+$selInfo.Location = New-Object System.Drawing.Point(16, 44)
+$selInfo.Size = New-Object System.Drawing.Size(298, 36)
+$panel.Controls.Add($selInfo)
+
+Add-PanelLabel "Profile Name" 86 | Out-Null
+$nameBox = New-Object System.Windows.Forms.TextBox
+$nameBox.Location = New-Object System.Drawing.Point(16, 110)
+$nameBox.Size = New-Object System.Drawing.Size(298, 30)
+$panel.Controls.Add($nameBox)
+
+Add-PanelLabel "Subscription (khud likho)" 150 | Out-Null
+$subBox = New-Object System.Windows.Forms.ComboBox
+$subBox.Location = New-Object System.Drawing.Point(16, 174)
+$subBox.Size = New-Object System.Drawing.Size(298, 30)
+$subBox.DropDownStyle = [System.Windows.Forms.ComboBoxStyle]::DropDown
+@("Standard", "Pro", "Plus", "Free", "Trial", "Expired") | ForEach-Object { [void]$subBox.Items.Add($_) }
+$panel.Controls.Add($subBox)
+
+Add-PanelLabel "Status / Mark" 214 | Out-Null
+$statusBox = New-Object System.Windows.Forms.ComboBox
+$statusBox.Location = New-Object System.Drawing.Point(16, 238)
+$statusBox.Size = New-Object System.Drawing.Size(298, 30)
+$statusBox.DropDownStyle = [System.Windows.Forms.ComboBoxStyle]::DropDown
+@("", "Available", "Sold", "Reserved", "In Use", "Expired", "Problem") | ForEach-Object { [void]$statusBox.Items.Add($_) }
+$panel.Controls.Add($statusBox)
+
+Add-PanelLabel "Note / Review" 278 | Out-Null
+$noteBox = New-Object System.Windows.Forms.TextBox
+$noteBox.Location = New-Object System.Drawing.Point(16, 302)
+$noteBox.Size = New-Object System.Drawing.Size(298, 96)
+$noteBox.Multiline = $true
+$noteBox.ScrollBars = [System.Windows.Forms.ScrollBars]::Vertical
+$panel.Controls.Add($noteBox)
+
+$saveBtn = New-Button "Save Karo" 16 412 298 $true
+$saveBtn.Size = New-Object System.Drawing.Size(298, 40)
+$panel.Controls.Add($saveBtn)
+
+$panelHint = New-Object System.Windows.Forms.Label
+$panelHint.Text = "Naam Chrome ke andar bhi badal jaye ga. Naam badalte waqt Chrome band ho to behtar hai."
+$panelHint.ForeColor = $muted
+$panelHint.Location = New-Object System.Drawing.Point(16, 460)
+$panelHint.Size = New-Object System.Drawing.Size(298, 36)
+$panel.Controls.Add($panelHint)
+
+$statusLabel = New-Object System.Windows.Forms.Label
+$statusLabel.Location = New-Object System.Drawing.Point(18, 632)
+$statusLabel.Size = New-Object System.Drawing.Size(1194, 26)
+$statusLabel.Anchor = "Bottom,Left,Right"
+$statusLabel.ForeColor = $muted
+$form.Controls.Add($statusLabel)
 
 $script:allProfiles = @()
+$script:selected = $null
 
 function Show-Profiles {
     $q = $search.Text.Trim().ToLower()
-    $list.Items.Clear()
+    $grid.Rows.Clear()
     $shown = 0
     foreach ($p in $script:allProfiles) {
-        if ($q -and -not ("$($p.Email) $($p.ProfileName) $($p.AccountName) $($p.Folder)".ToLower().Contains($q))) { continue }
-        $item = New-Object System.Windows.Forms.ListViewItem($p.Email)
-        [void]$item.SubItems.Add($p.ProfileName)
-        [void]$item.SubItems.Add($p.AccountName)
-        [void]$item.SubItems.Add($p.Folder)
-        $item.Tag = $p
-        [void]$list.Items.Add($item)
+        $hay = "$($p.Email) $($p.ProfileName) $($p.AccountName) $($p.Subscription) $($p.Status) $($p.Note) $($p.Folder)".ToLower()
+        if ($q -and -not $hay.Contains($q)) { continue }
+        $idx = $grid.Rows.Add($p.Email, $p.ProfileName, $p.AccountName, $p.Subscription, $p.Status, $p.Note, $p.Folder)
+        $grid.Rows[$idx].Tag = $p
+        if ($p.Status -eq "Sold") {
+            $grid.Rows[$idx].DefaultCellStyle.BackColor = [System.Drawing.Color]::FromArgb(252, 232, 230)
+        } elseif ($p.Status -eq "Available") {
+            $grid.Rows[$idx].DefaultCellStyle.BackColor = [System.Drawing.Color]::FromArgb(230, 244, 234)
+        } elseif ($p.Status -eq "Reserved") {
+            $grid.Rows[$idx].DefaultCellStyle.BackColor = [System.Drawing.Color]::FromArgb(254, 247, 224)
+        }
         $shown++
     }
-    $status.Text = "Total profiles: $($script:allProfiles.Count)    |    Nazar aa rahe hain: $shown    |    Double click ya Enter dabao to profile khule ga"
-    if ($list.Items.Count -gt 0) { $list.Items[0].Selected = $true }
+    $statusLabel.Text = "Total profiles: $($script:allProfiles.Count)    |    Nazar aa rahe hain: $shown    |    Double click ya Enter par profile khule ga"
+    if ($grid.Rows.Count -gt 0) {
+        $grid.Rows[0].Selected = $true
+        Update-EditPanel
+    }
 }
 
 function Load-Profiles {
+    $script:Meta = Load-Meta
     $script:allProfiles = @(Get-Profiles)
     Show-Profiles
     if ($script:allProfiles.Count -eq 0) {
-        $status.Text = "Koi Chrome profile nahi mila. Chrome install hai ya nahi, check karo."
+        $statusLabel.Text = "Koi Chrome profile nahi mila. Chrome install hai ya nahi, check karo."
     }
 }
 
+function Update-EditPanel {
+    if ($grid.SelectedRows.Count -eq 0) { $script:selected = $null; return }
+    $p = $grid.SelectedRows[0].Tag
+    $script:selected = $p
+    $selInfo.Text = "$($p.Email)`r`n$($p.Folder)"
+    $nameBox.Text = $p.ProfileName
+    $subBox.Text = $p.Subscription
+    $statusBox.Text = $p.Status
+    $noteBox.Text = $p.Note
+}
+
 function Open-Selected {
-    if ($list.SelectedItems.Count -eq 0) { return }
-    $p = $list.SelectedItems[0].Tag
+    if (-not $script:selected) { return }
+    $p = $script:selected
     $chrome = Get-ChromeExe
     if (-not $chrome) {
         [System.Windows.Forms.MessageBox]::Show("chrome.exe nahi mila. Chrome install check karo.", "Chrome Profile Picker")
         return
     }
     Start-Process $chrome -ArgumentList "--profile-directory=`"$($p.Folder)`""
-    $status.Text = "Khul raha hai: $($p.Email)  ($($p.Folder))"
+    $statusLabel.Text = "Khul raha hai: $($p.Email)  ($($p.Folder))"
+}
+
+function Save-Selected {
+    if (-not $script:selected) {
+        [System.Windows.Forms.MessageBox]::Show("Pehle koi profile select karo.", "Chrome Profile Picker")
+        return
+    }
+    $p = $script:selected
+    $newName = $nameBox.Text.Trim()
+    $script:Meta[$p.Folder] = @{
+        Subscription = $subBox.Text.Trim()
+        Status       = $statusBox.Text.Trim()
+        Note         = $noteBox.Text.Trim()
+        CustomName   = $newName
+    }
+    Save-Meta $script:Meta
+
+    $chromeMsg = ""
+    if ($newName -and $newName -ne $p.ChromeName) {
+        try {
+            if (Set-ChromeProfileName $p.Folder $newName) {
+                $chromeMsg = " Chrome ke andar naam bhi badal diya hai."
+            }
+        } catch {
+            $chromeMsg = " Chrome ke andar naam nahi badla, lekin yahan save ho gaya hai."
+        }
+    }
+    $keepFolder = $p.Folder
+    Load-Profiles
+    foreach ($row in $grid.Rows) {
+        if ($row.Tag.Folder -eq $keepFolder) {
+            $row.Selected = $true
+            $grid.CurrentCell = $row.Cells[0]
+            Update-EditPanel
+            break
+        }
+    }
+    $statusLabel.Text = "Save ho gaya: $($p.Email) ($keepFolder).$chromeMsg"
 }
 
 $search.Add_TextChanged({ Show-Profiles })
 $refreshBtn.Add_Click({ Load-Profiles })
 $openBtn.Add_Click({ Open-Selected })
-$list.Add_DoubleClick({ Open-Selected })
-$list.Add_KeyDown({
-    if ($_.KeyCode -eq "Enter") { Open-Selected }
+$saveBtn.Add_Click({ Save-Selected })
+$grid.Add_SelectionChanged({ Update-EditPanel })
+$grid.Add_CellDoubleClick({ Open-Selected })
+$grid.Add_KeyDown({
+    if ($_.KeyCode -eq "Enter") { $_.Handled = $true; Open-Selected }
 })
 $form.Add_Shown({ Load-Profiles; $search.Focus() })
 
