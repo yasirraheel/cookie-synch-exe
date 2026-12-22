@@ -1,4 +1,4 @@
-# Chrome Profile Picker v17 - 22 Dec 2026
+# Chrome Profile Picker v18 - 22 Dec 2026
 # HD DPI aware UI, profile edit (name, subscription, status, note)
 
 # --- DPI awareness so the UI stays sharp ---
@@ -739,6 +739,26 @@ function Layout-Panel {
 $noteBox.Add_TextChanged({ Layout-Panel })
 $backupBox.Add_TextChanged({ Layout-Panel })
 
+
+# Dark title bar in dark mode (Windows DWM)
+try {
+    Add-Type @"
+using System;
+using System.Runtime.InteropServices;
+public class TitleBarHelper {
+    [DllImport("dwmapi.dll")]
+    public static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int value, int size);
+}
+"@
+} catch {}
+function Set-TitleBarTheme {
+    try {
+        $val = if ($script:Options.Theme -eq "Dark") { 1 } else { 0 }
+        [void][TitleBarHelper]::DwmSetWindowAttribute($form.Handle, 20, [ref]$val, 4)
+        [void][TitleBarHelper]::DwmSetWindowAttribute($form.Handle, 19, [ref]$val, 4)
+    } catch {}
+}
+
 function Apply-Theme {
     $darkMode = ($script:Options.Theme -eq "Dark")
     if ($darkMode) {
@@ -796,6 +816,7 @@ function Apply-Theme {
     $grid.DefaultCellStyle.SelectionBackColor = [System.Drawing.Color]::FromArgb(26, 115, 232)
     $grid.DefaultCellStyle.SelectionForeColor = [System.Drawing.Color]::White
     $grid.Refresh()
+    Set-TitleBarTheme
 }
 $themeBtn.Add_Click({
     $script:Options.Theme = if ($script:Options.Theme -eq "Dark") { "Light" } else { "Dark" }
