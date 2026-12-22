@@ -1,5 +1,5 @@
-# Chrome Profile Picker v19 - 22 Dec 2026
-# HD DPI aware UI, profile edit (name, subscription, status, note)
+﻿# Chrome Profile Picker v22 - 22 Dec 2026
+# HD DPI aware UI, dark mode, danger Problem row, Excel-style column filters
 
 # --- DPI awareness so the UI stays sharp ---
 try {
@@ -265,6 +265,8 @@ function New-SpellInput($parent, $x, $y, $w, $h, $multiline, $isCombo) {
     }
     $box.FontFamily = New-Object System.Windows.Media.FontFamily("Segoe UI")
     $box.FontSize = 14
+    $box.Padding = New-Object System.Windows.Thickness(6, 3, 6, 3)
+    $box.VerticalContentAlignment = if ($multiline) { [System.Windows.VerticalAlignment]::Top } else { [System.Windows.VerticalAlignment]::Center }
     $box.Language = [System.Windows.Markup.XmlLanguage]::GetLanguage("en-US")
     if (-not $isCombo) { [System.Windows.Controls.SpellCheck]::SetIsEnabled($box, $true) }
     $hostCtl.Child = $box
@@ -338,6 +340,9 @@ $openBtn = New-Button "Open Profile" 582 76 160 $true
 $form.Controls.Add($openBtn)
 $themeBtn = New-Button "Dark Mode" 752 76 120 $false
 $form.Controls.Add($themeBtn)
+$clearFiltersBtn = New-Button "Clear Filters" 884 76 130 $false
+$clearFiltersBtn.Visible = $false
+$form.Controls.Add($clearFiltersBtn)
 
 # --- Table ---
 $grid = New-Object System.Windows.Forms.DataGridView
@@ -378,8 +383,8 @@ $cols = @(
 )
 foreach ($c in $cols) {
     $col = New-Object System.Windows.Forms.DataGridViewTextBoxColumn
-    $col.Name = $c[0]; $col.HeaderText = $c[1]; $col.FillWeight = $c[2]; $col.MinimumWidth = 55
-    $col.SortMode = [System.Windows.Forms.DataGridViewColumnSortMode]::Automatic
+    $col.Name = $c[0]; $col.HeaderText = "$($c[1]) ▾"; $col.Tag = $c[1]; $col.FillWeight = $c[2]; $col.MinimumWidth = 65
+    $col.SortMode = [System.Windows.Forms.DataGridViewColumnSortMode]::Programmatic
     [void]$grid.Columns.Add($col)
 }
 $form.Controls.Add($grid)
@@ -415,75 +420,117 @@ $panel.Controls.Add($editBtn)
 $selInfo = New-Object System.Windows.Forms.Label
 $selInfo.Text = "Select a profile"
 $selInfo.ForeColor = $muted
-$selInfo.Location = New-Object System.Drawing.Point(16, 44)
-$selInfo.Size = New-Object System.Drawing.Size(348, 38)
+$selInfo.Location = New-Object System.Drawing.Point(16, 48)
+$selInfo.Size = New-Object System.Drawing.Size(348, 30)
 $panel.Controls.Add($selInfo)
 
-Add-PanelLabel "Profile Name" 84 | Out-Null
-$nameInput = New-SpellInput $panel 16 106 348 30 $false $false
+$nameLabel = Add-PanelLabel "Profile Name" 84
+$nameInput = New-SpellInput $panel 16 112 348 32 $false $false
 $nameBox = $nameInput.Box
 
-Add-PanelLabel "Subscription (type your own)" 144 | Out-Null
+$subLabel = Add-PanelLabel "Subscription (type your own)" 154
 $subBox = New-Object System.Windows.Forms.ComboBox
-$subBox.Location = New-Object System.Drawing.Point(16, 166)
-$subBox.Size = New-Object System.Drawing.Size(348, 30)
+$subBox.Location = New-Object System.Drawing.Point(16, 182)
+$subBox.Size = New-Object System.Drawing.Size(348, 32)
 $subBox.DropDownStyle = [System.Windows.Forms.ComboBoxStyle]::DropDown
 $subBox.FlatStyle = [System.Windows.Forms.FlatStyle]::Flat
+$subBox.DrawMode = [System.Windows.Forms.DrawMode]::OwnerDrawFixed
+$subBox.ItemHeight = 26
 $panel.Controls.Add($subBox)
+$subViewBox = New-Object System.Windows.Forms.TextBox
+$subViewBox.Location = New-Object System.Drawing.Point(16, 182)
+$subViewBox.Size = New-Object System.Drawing.Size(348, 32)
+$subViewBox.ReadOnly = $true
+$subViewBox.TabStop = $false
+$subViewBox.BorderStyle = [System.Windows.Forms.BorderStyle]::FixedSingle
+$panel.Controls.Add($subViewBox)
 $subInput = [PSCustomObject]@{ Box = $subBox; Host = $subBox }
 $script:Options.Subscriptions | ForEach-Object { [void]$subBox.Items.Add($_) }
 
-Add-PanelLabel "Status / Mark" 204 | Out-Null
+$statusLabelP = Add-PanelLabel "Status / Mark" 224
 $statusBox = New-Object System.Windows.Forms.ComboBox
-$statusBox.Location = New-Object System.Drawing.Point(16, 226)
-$statusBox.Size = New-Object System.Drawing.Size(348, 30)
+$statusBox.Location = New-Object System.Drawing.Point(16, 252)
+$statusBox.Size = New-Object System.Drawing.Size(348, 32)
 $statusBox.DropDownStyle = [System.Windows.Forms.ComboBoxStyle]::DropDown
 $statusBox.FlatStyle = [System.Windows.Forms.FlatStyle]::Flat
+$statusBox.DrawMode = [System.Windows.Forms.DrawMode]::OwnerDrawFixed
+$statusBox.ItemHeight = 26
 $panel.Controls.Add($statusBox)
+$statusViewBox = New-Object System.Windows.Forms.TextBox
+$statusViewBox.Location = New-Object System.Drawing.Point(16, 252)
+$statusViewBox.Size = New-Object System.Drawing.Size(348, 32)
+$statusViewBox.ReadOnly = $true
+$statusViewBox.TabStop = $false
+$statusViewBox.BorderStyle = [System.Windows.Forms.BorderStyle]::FixedSingle
+$panel.Controls.Add($statusViewBox)
 $statusInput = [PSCustomObject]@{ Box = $statusBox; Host = $statusBox }
 $script:Options.Statuses | ForEach-Object { [void]$statusBox.Items.Add($_) }
 
-Add-PanelLabel "Note / Review" 264 | Out-Null
-$noteInput = New-SpellInput $panel 16 286 348 52 $true $false
+$noteLabel = Add-PanelLabel "Note / Review" 294
+$noteInput = New-SpellInput $panel 16 322 348 56 $true $false
 $noteBox = $noteInput.Box
 
-$passLabel = Add-PanelLabel "Password" 346
+$passLabel = Add-PanelLabel "Password" 388
 $passBox = New-Object System.Windows.Forms.TextBox
-$passBox.Location = New-Object System.Drawing.Point(16, 368)
+$passBox.Location = New-Object System.Drawing.Point(16, 416)
 $passBox.Size = New-Object System.Drawing.Size(196, 30)
+$passBox.BorderStyle = [System.Windows.Forms.BorderStyle]::FixedSingle
 $passBox.UseSystemPasswordChar = $true
 $panel.Controls.Add($passBox)
-$showPassBtn = New-Button "Show" 220 368 70 $false
+$showPassBtn = New-Button "Show" 220 415 70 $false
 $showPassBtn.Size = New-Object System.Drawing.Size(70, 30)
 $showPassBtn.Font = New-Object System.Drawing.Font("Segoe UI", 9.5)
 $panel.Controls.Add($showPassBtn)
-$copyPassBtn = New-Button "Copy" 296 368 68 $false
+$copyPassBtn = New-Button "Copy" 296 415 68 $false
 $copyPassBtn.Size = New-Object System.Drawing.Size(68, 30)
 $copyPassBtn.Font = New-Object System.Drawing.Font("Segoe UI", 9.5)
 $panel.Controls.Add($copyPassBtn)
 
-$authLabel = Add-PanelLabel "Authenticator / 2FA Secret" 406
-$authInput = New-SpellInput $panel 16 428 348 30 $false $false
+$authLabel = Add-PanelLabel "Authenticator / 2FA Secret" 456
+$authInput = New-SpellInput $panel 16 484 348 32 $false $false
 $authBox = $authInput.Box
 
-$backupLabel = Add-PanelLabel "Backup Codes" 466
-$backupInput = New-SpellInput $panel 16 488 348 56 $true $false
+$backupLabel = Add-PanelLabel "Backup Codes" 526
+$backupInput = New-SpellInput $panel 16 554 348 58 $true $false
 $backupBox = $backupInput.Box
 
-$saveBtn = New-Button "Save" 16 558 348 $true
+$saveBtn = New-Button "Save" 16 626 348 $true
 $saveBtn.Size = New-Object System.Drawing.Size(348, 40)
 $panel.Controls.Add($saveBtn)
 
 $panelHint = New-Object System.Windows.Forms.Label
 $panelHint.Text = "Close Chrome before renaming. Credentials are encrypted for this Windows user."
 $panelHint.ForeColor = $muted
-$panelHint.Location = New-Object System.Drawing.Point(16, 606)
+$panelHint.Location = New-Object System.Drawing.Point(16, 674)
 $panelHint.Visible = $false
 $panelHint.Size = New-Object System.Drawing.Size(348, 36)
 $panel.Controls.Add($panelHint)
 
+$comboDrawHandler = {
+    param($sender, $e)
+    $darkMode = ($script:Options.Theme -eq "Dark")
+    $bgC = if ($darkMode) { [System.Drawing.Color]::FromArgb(48, 49, 52) } else { [System.Drawing.Color]::White }
+    $fgC = if ($darkMode) { [System.Drawing.Color]::FromArgb(232, 234, 237) } else { [System.Drawing.Color]::FromArgb(32, 33, 36) }
+    $selBg = [System.Drawing.Color]::FromArgb(26, 115, 232)
+    $isSel = (($e.State -band [System.Windows.Forms.DrawItemState]::Selected) -eq [System.Windows.Forms.DrawItemState]::Selected)
+    $brushBg = New-Object System.Drawing.SolidBrush($(if ($isSel) { $selBg } else { $bgC }))
+    $brushFg = New-Object System.Drawing.SolidBrush($(if ($isSel) { [System.Drawing.Color]::White } else { $fgC }))
+    $e.Graphics.FillRectangle($brushBg, $e.Bounds)
+    if ($e.Index -ge 0) {
+        $txt = [string]$sender.Items[$e.Index]
+        $sf = New-Object System.Drawing.StringFormat
+        $sf.LineAlignment = [System.Drawing.StringAlignment]::Center
+        $rect = New-Object System.Drawing.RectangleF(($e.Bounds.X + 6), $e.Bounds.Y, ($e.Bounds.Width - 10), $e.Bounds.Height)
+        $e.Graphics.DrawString($txt, $sender.Font, $brushFg, $rect, $sf)
+        $sf.Dispose()
+    }
+    $brushBg.Dispose()
+    $brushFg.Dispose()
+}
+$subBox.Add_DrawItem($comboDrawHandler)
+$statusBox.Add_DrawItem($comboDrawHandler)
 
-foreach ($ctl in @($nameInput.Host, $subInput.Host, $statusInput.Host, $noteInput.Host, $authInput.Host, $backupInput.Host, $saveBtn, $selInfo, $panelHint)) {
+foreach ($ctl in @($nameInput.Host, $subInput.Host, $subViewBox, $statusInput.Host, $statusViewBox, $noteInput.Host, $authInput.Host, $backupInput.Host, $saveBtn, $selInfo, $panelHint)) {
     $ctl.Anchor = "Top,Left,Right"
 }
 $showPassBtn.Anchor = "Top,Right"
@@ -504,13 +551,18 @@ $script:selected = $null
 function Set-RowColor($row, $p) {
     $darkMode = ($script:Options.Theme -eq "Dark")
     $rowBg = $null
-    if ($p.Status -eq "Sold") { $rowBg = if ($darkMode) { [System.Drawing.Color]::FromArgb(74, 35, 35) } else { [System.Drawing.Color]::FromArgb(252, 232, 230) } }
+    $rowFg = $null
+    if ($p.Status -eq "Problem") {
+        $rowBg = if ($darkMode) { [System.Drawing.Color]::FromArgb(140, 28, 36) } else { [System.Drawing.Color]::FromArgb(253, 214, 214) }
+        $rowFg = if ($darkMode) { [System.Drawing.Color]::FromArgb(255, 255, 255) } else { [System.Drawing.Color]::FromArgb(120, 14, 20) }
+    }
+    elseif ($p.Status -eq "Sold") { $rowBg = if ($darkMode) { [System.Drawing.Color]::FromArgb(74, 35, 35) } else { [System.Drawing.Color]::FromArgb(252, 232, 230) } }
     elseif ($p.Status -eq "Available") { $rowBg = if ($darkMode) { [System.Drawing.Color]::FromArgb(30, 60, 40) } else { [System.Drawing.Color]::FromArgb(230, 244, 234) } }
     elseif ($p.Status -eq "Personal") { $rowBg = if ($darkMode) { [System.Drawing.Color]::FromArgb(40, 44, 74) } else { [System.Drawing.Color]::FromArgb(232, 234, 246) } }
     elseif ($p.Status -eq "Reserved") { $rowBg = if ($darkMode) { [System.Drawing.Color]::FromArgb(74, 62, 25) } else { [System.Drawing.Color]::FromArgb(254, 247, 224) } }
     if ($rowBg) {
         $row.DefaultCellStyle.BackColor = $rowBg
-        $row.DefaultCellStyle.ForeColor = if ($darkMode) { [System.Drawing.Color]::FromArgb(232, 234, 237) } else { [System.Drawing.Color]::FromArgb(32, 33, 36) }
+        $row.DefaultCellStyle.ForeColor = if ($rowFg) { $rowFg } elseif ($darkMode) { [System.Drawing.Color]::FromArgb(232, 234, 237) } else { [System.Drawing.Color]::FromArgb(32, 33, 36) }
     } else {
         $row.DefaultCellStyle.BackColor = [System.Drawing.Color]::Empty
         $row.DefaultCellStyle.ForeColor = [System.Drawing.Color]::Empty
@@ -520,19 +572,170 @@ function Recolor-Rows {
     foreach ($row in $grid.Rows) { if ($row.Tag) { Set-RowColor $row $row.Tag } }
 }
 
+$script:ColFilters = @{}
+$script:SortCol = ""
+$script:SortAsc = $true
+
+function Get-ProfileField($p, $colName) {
+    switch ($colName) {
+        "Email"        { return [string]$p.Email }
+        "ProfileName"  { return [string]$p.ProfileName }
+        "AccountName"  { return [string]$p.AccountName }
+        "Subscription" { return [string]$p.Subscription }
+        "Status"       { return [string]$p.Status }
+        "Note"         { return [string]$p.Note }
+        "Folder"       { return [string]$p.Folder }
+        default        { return "" }
+    }
+}
+
+function Update-HeaderTexts {
+    foreach ($col in $grid.Columns) {
+        $base = [string]$col.Tag
+        if ($script:ColFilters.ContainsKey($col.Name)) {
+            $col.HeaderText = "$base [F] ▾"
+        } else {
+            $col.HeaderText = "$base ▾"
+        }
+    }
+    $clearFiltersBtn.Visible = ($script:ColFilters.Count -gt 0)
+}
+
+function Show-ColumnFilterMenu($colIndex) {
+    if ($colIndex -lt 0 -or $colIndex -ge $grid.Columns.Count) { return }
+    $col = $grid.Columns[$colIndex]
+    $colName = $col.Name
+    $darkMode = ($script:Options.Theme -eq "Dark")
+
+    $menu = New-Object System.Windows.Forms.ContextMenuStrip
+    $menu.Font = New-Object System.Drawing.Font("Segoe UI", 9.5)
+    $menu.ShowCheckMargin = $true
+    $menu.ShowImageMargin = $false
+    $menu.MaximumSize = New-Object System.Drawing.Size(340, 420)
+    if ($darkMode) {
+        $menu.BackColor = [System.Drawing.Color]::FromArgb(41, 42, 45)
+        $menu.ForeColor = [System.Drawing.Color]::FromArgb(232, 234, 237)
+    } else {
+        $menu.BackColor = [System.Drawing.Color]::White
+        $menu.ForeColor = [System.Drawing.Color]::FromArgb(32, 33, 36)
+    }
+
+    $activeVal = if ($script:ColFilters.ContainsKey($colName)) { $script:ColFilters[$colName] } else { $null }
+
+    $allItem = New-Object System.Windows.Forms.ToolStripMenuItem("Show All")
+    $allItem.Checked = ($null -eq $activeVal)
+    $allItem.Tag = $colName
+    $allItem.Add_Click({
+        param($s, $e)
+        $script:ColFilters.Remove($s.Tag)
+        Update-HeaderTexts
+        Show-Profiles
+    })
+    [void]$menu.Items.Add($allItem)
+
+    [void]$menu.Items.Add((New-Object System.Windows.Forms.ToolStripSeparator))
+
+    $sortAscItem = New-Object System.Windows.Forms.ToolStripMenuItem("Sort A → Z")
+    $sortAscItem.Tag = $colName
+    $sortAscItem.Add_Click({
+        param($s, $e)
+        $script:SortCol = $s.Tag; $script:SortAsc = $true
+        Show-Profiles
+    })
+    [void]$menu.Items.Add($sortAscItem)
+
+    $sortDescItem = New-Object System.Windows.Forms.ToolStripMenuItem("Sort Z → A")
+    $sortDescItem.Tag = $colName
+    $sortDescItem.Add_Click({
+        param($s, $e)
+        $script:SortCol = $s.Tag; $script:SortAsc = $false
+        Show-Profiles
+    })
+    [void]$menu.Items.Add($sortDescItem)
+
+    [void]$menu.Items.Add((New-Object System.Windows.Forms.ToolStripSeparator))
+
+    # Count unique values across all profiles
+    $counts = @{}
+    foreach ($p in $script:allProfiles) {
+        $v = (Get-ProfileField $p $colName).Trim()
+        if (-not $v) { $v = "(Blank)" }
+        if ($counts.ContainsKey($v)) { $counts[$v]++ } else { $counts[$v] = 1 }
+    }
+
+    foreach ($v in ($counts.Keys | Sort-Object)) {
+        $label = "$v  ($($counts[$v]))"
+        $item = New-Object System.Windows.Forms.ToolStripMenuItem($label)
+        $item.Checked = ($activeVal -eq $v)
+        $item.Tag = [PSCustomObject]@{ Col = $colName; Val = $v }
+        $item.Add_Click({
+            param($s, $e)
+            $t = $s.Tag
+            if ($script:ColFilters.ContainsKey($t.Col) -and $script:ColFilters[$t.Col] -eq $t.Val) {
+                $script:ColFilters.Remove($t.Col)
+            } else {
+                $script:ColFilters[$t.Col] = $t.Val
+            }
+            Update-HeaderTexts
+            Show-Profiles
+        })
+        [void]$menu.Items.Add($item)
+    }
+
+    $rect = $grid.GetCellDisplayRectangle($colIndex, -1, $false)
+    $pt = $grid.PointToScreen((New-Object System.Drawing.Point($rect.Left, $rect.Bottom)))
+    $menu.Show($pt)
+}
+
+$grid.Add_ColumnHeaderMouseClick({
+    param($s, $e)
+    if ($e.Button -eq [System.Windows.Forms.MouseButtons]::Left) {
+        Show-ColumnFilterMenu $e.ColumnIndex
+    }
+})
+
+$clearFiltersBtn.Add_Click({
+    $script:ColFilters.Clear()
+    $script:SortCol = ""
+    Update-HeaderTexts
+    Show-Profiles
+    Show-Toast "All filters cleared."
+})
+
 function Show-Profiles {
     $q = $search.Text.Trim().ToLower()
     $grid.Rows.Clear()
+
+    $list = @($script:allProfiles)
+    if ($script:SortCol) {
+        $sc = $script:SortCol
+        if ($script:SortAsc) {
+            $list = @($list | Sort-Object { Get-ProfileField $_ $sc })
+        } else {
+            $list = @($list | Sort-Object { Get-ProfileField $_ $sc } -Descending)
+        }
+    }
+
     $shown = 0
-    foreach ($p in $script:allProfiles) {
+    foreach ($p in $list) {
         $hay = "$($p.Email) $($p.ProfileName) $($p.AccountName) $($p.Subscription) $($p.Status) $($p.Note) $($p.Folder)".ToLower()
         if ($q -and -not $hay.Contains($q)) { continue }
+
+        $passFilter = $true
+        foreach ($fk in $script:ColFilters.Keys) {
+            $fv = (Get-ProfileField $p $fk).Trim()
+            if (-not $fv) { $fv = "(Blank)" }
+            if ($fv -ne $script:ColFilters[$fk]) { $passFilter = $false; break }
+        }
+        if (-not $passFilter) { continue }
+
         $idx = $grid.Rows.Add($p.Email, $p.ProfileName, $p.AccountName, $p.Subscription, $p.Status, $p.Note, $p.Folder)
         $grid.Rows[$idx].Tag = $p
         Set-RowColor $grid.Rows[$idx] $p
         $shown++
     }
-    $statusLabel.Text = "Total profiles: $($script:allProfiles.Count)    |    Showing: $shown    |    Double click or press Enter to open"
+    $filterInfo = if ($script:ColFilters.Count -gt 0) { "    |    Filters active: $($script:ColFilters.Count)" } else { "" }
+    $statusLabel.Text = "Total profiles: $($script:allProfiles.Count)    |    Showing: $shown$filterInfo    |    Click column header to filter"
     if ($grid.Rows.Count -gt 0) {
         $grid.Rows[0].Selected = $true
         Update-EditPanel
@@ -578,7 +781,9 @@ function Update-EditPanel {
     $selInfo.Text = "$($p.Email)  ($($p.Folder))"
     $nameBox.Text = $p.ProfileName
     $subBox.Text = $p.Subscription
+    $subViewBox.Text = $p.Subscription
     $statusBox.Text = $p.Status
+    $statusViewBox.Text = $p.Status
     $noteBox.Text = $p.Note
     $passBox.Text = Unprotect-Text $p.PasswordEnc
     $passBox.UseSystemPasswordChar = $true
@@ -694,14 +899,31 @@ function Show-Toast($message) {
 
 
 $script:EditMode = $false
+function Update-SaveButtonStyle {
+    $darkMode = ($script:Options.Theme -eq "Dark")
+    if ($script:EditMode) {
+        $saveBtn.BackColor = $accent
+        $saveBtn.ForeColor = [System.Drawing.Color]::White
+        $saveBtn.FlatAppearance.BorderColor = $accent
+    } else {
+        $saveBtn.BackColor = if ($darkMode) { [System.Drawing.Color]::FromArgb(55, 58, 63) } else { [System.Drawing.Color]::FromArgb(228, 231, 235) }
+        $saveBtn.ForeColor = if ($darkMode) { [System.Drawing.Color]::FromArgb(154, 160, 166) } else { [System.Drawing.Color]::FromArgb(120, 125, 130) }
+        $saveBtn.FlatAppearance.BorderColor = if ($darkMode) { [System.Drawing.Color]::FromArgb(80, 84, 90) } else { [System.Drawing.Color]::FromArgb(200, 204, 210) }
+    }
+}
 function Set-EditMode($on) {
     $script:EditMode = $on
     foreach ($b in @($nameBox, $noteBox, $authBox, $backupBox)) { $b.IsReadOnly = -not $on }
+    $subBox.Visible = $on
     $subBox.Enabled = $on
+    $subViewBox.Visible = -not $on
+    $statusBox.Visible = $on
     $statusBox.Enabled = $on
+    $statusViewBox.Visible = -not $on
     $passBox.ReadOnly = -not $on
     $saveBtn.Enabled = $on
     $editBtn.Text = if ($on) { "Cancel" } else { "Edit" }
+    Update-SaveButtonStyle
 }
 $editBtn.Add_Click({
     if ($script:EditMode) {
@@ -728,29 +950,30 @@ function Get-BoxHeight($text, $minH) {
     return $h
 }
 function Layout-Panel {
-    $noteH = Get-BoxHeight $noteBox.Text 52
+    $noteH = Get-BoxHeight $noteBox.Text 56
     $noteInput.Host.Height = $noteH
-    $y = 286 + $noteH + 8
+    $y = 322 + $noteH + 14
     $passLabel.Location = New-Object System.Drawing.Point(16, $y)
-    $passBox.Location = New-Object System.Drawing.Point(16, ($y + 22))
-    $showPassBtn.Location = New-Object System.Drawing.Point(220, ($y + 22))
-    $copyPassBtn.Location = New-Object System.Drawing.Point(296, ($y + 22))
-    $y = $y + 60
+    $passBox.Location = New-Object System.Drawing.Point(16, ($y + 28))
+    $showPassBtn.Location = New-Object System.Drawing.Point(220, ($y + 27))
+    $copyPassBtn.Location = New-Object System.Drawing.Point(296, ($y + 27))
+    $y = $y + 70
     $authLabel.Location = New-Object System.Drawing.Point(16, $y)
-    $authInput.Host.Location = New-Object System.Drawing.Point(16, ($y + 22))
-    $y = $y + 60
+    $authInput.Host.Location = New-Object System.Drawing.Point(16, ($y + 28))
+    $y = $y + 70
     $backupLabel.Location = New-Object System.Drawing.Point(16, $y)
-    $backupH = Get-BoxHeight $backupBox.Text 56
-    $backupInput.Host.Location = New-Object System.Drawing.Point(16, ($y + 22))
+    $backupH = Get-BoxHeight $backupBox.Text 58
+    $backupInput.Host.Location = New-Object System.Drawing.Point(16, ($y + 28))
     $backupInput.Host.Height = $backupH
-    $y = $y + 22 + $backupH + 14
+    $y = $y + 28 + $backupH + 18
     $saveBtn.Location = New-Object System.Drawing.Point(16, $y)
+    $panelHint.Location = New-Object System.Drawing.Point(16, ($y + 48))
 }
 $noteBox.Add_TextChanged({ Layout-Panel })
 $backupBox.Add_TextChanged({ Layout-Panel })
 
 
-# Dark title bar in dark mode (Windows DWM)
+# Dark title bar and scrollbars in dark mode (Windows DWM + UxTheme)
 try {
     Add-Type @"
 using System;
@@ -758,14 +981,23 @@ using System.Runtime.InteropServices;
 public class TitleBarHelper {
     [DllImport("dwmapi.dll")]
     public static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int value, int size);
+    [DllImport("uxtheme.dll", CharSet = CharSet.Unicode)]
+    public static extern int SetWindowTheme(IntPtr hwnd, string pszSubAppName, string pszSubIdList);
 }
 "@
 } catch {}
 function Set-TitleBarTheme {
     try {
-        $val = if ($script:Options.Theme -eq "Dark") { 1 } else { 0 }
+        $darkMode = ($script:Options.Theme -eq "Dark")
+        $val = if ($darkMode) { 1 } else { 0 }
         [void][TitleBarHelper]::DwmSetWindowAttribute($form.Handle, 20, [ref]$val, 4)
         [void][TitleBarHelper]::DwmSetWindowAttribute($form.Handle, 19, [ref]$val, 4)
+        $themeName = if ($darkMode) { "DarkMode_Explorer" } else { "Explorer" }
+        [void][TitleBarHelper]::SetWindowTheme($panel.Handle, $themeName, $null)
+        [void][TitleBarHelper]::SetWindowTheme($grid.Handle, $themeName, $null)
+        foreach ($c in $grid.Controls) {
+            [void][TitleBarHelper]::SetWindowTheme($c.Handle, $themeName, $null)
+        }
     } catch {}
 }
 
@@ -804,13 +1036,16 @@ function Apply-Theme {
     }
     $wpfBg = New-Object System.Windows.Media.SolidColorBrush([System.Windows.Media.Color]::FromArgb($surfaceAlt.A, $surfaceAlt.R, $surfaceAlt.G, $surfaceAlt.B))
     $wpfFg = New-Object System.Windows.Media.SolidColorBrush([System.Windows.Media.Color]::FromArgb($text.A, $text.R, $text.G, $text.B))
+    $wpfBorder = New-Object System.Windows.Media.SolidColorBrush([System.Windows.Media.Color]::FromArgb($border.A, $border.R, $border.G, $border.B))
     foreach ($wb in @($search, $nameBox, $noteBox, $authBox, $backupBox)) {
-        $wb.Background = $wpfBg; $wb.Foreground = $wpfFg
+        $wb.Background = $wpfBg; $wb.Foreground = $wpfFg; $wb.BorderBrush = $wpfBorder
+        $wb.BorderThickness = New-Object System.Windows.Thickness(1)
         if ($wb -is [System.Windows.Controls.TextBox]) { $wb.CaretBrush = $wpfFg }
     }
-    foreach ($b in @($refreshBtn, $themeBtn, $showPassBtn, $copyPassBtn, $editBtn)) {
+    foreach ($b in @($refreshBtn, $themeBtn, $clearFiltersBtn, $showPassBtn, $copyPassBtn, $editBtn)) {
         $b.BackColor = $surface; $b.ForeColor = $text; $b.FlatAppearance.BorderColor = $border
     }
+    Update-SaveButtonStyle
     $grid.BackgroundColor = $surface
     $grid.GridColor = $border
     $grid.DefaultCellStyle.BackColor = $surface
