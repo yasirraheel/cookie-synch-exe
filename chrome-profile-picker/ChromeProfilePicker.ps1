@@ -1,4 +1,4 @@
-# Chrome Profile Picker v5 - 22 Dec 2026
+# Chrome Profile Picker v6 - 22 Dec 2026
 # HD DPI aware UI, profile edit (name, subscription, status, note)
 
 # --- DPI awareness so the UI stays sharp ---
@@ -249,7 +249,7 @@ $muted = [System.Drawing.Color]::FromArgb(95, 99, 104)
 
 $form = New-Object System.Windows.Forms.Form
 $form.Text = "Chrome Profile Picker"
-$form.Size = New-Object System.Drawing.Size(1240, 800)
+$form.Size = New-Object System.Drawing.Size(1320, 800)
 $form.StartPosition = "CenterScreen"
 $form.MinimumSize = New-Object System.Drawing.Size(980, 560)
 $form.BackColor = $bg
@@ -311,7 +311,7 @@ $form.Controls.Add($openBtn)
 # --- Table ---
 $grid = New-Object System.Windows.Forms.DataGridView
 $grid.Location = New-Object System.Drawing.Point(18, 120)
-$grid.Size = New-Object System.Drawing.Size(850, 620)
+$grid.Size = New-Object System.Drawing.Size(910, 620)
 $grid.Anchor = "Top,Bottom,Left,Right"
 $grid.BackgroundColor = [System.Drawing.Color]::White
 $grid.BorderStyle = [System.Windows.Forms.BorderStyle]::FixedSingle
@@ -353,9 +353,9 @@ $form.Controls.Add($grid)
 
 # --- Edit panel (right) ---
 $panel = New-Object System.Windows.Forms.Panel
-$panel.Location = New-Object System.Drawing.Point(882, 120)
-$panel.Size = New-Object System.Drawing.Size(330, 620)
-$panel.AutoScroll = $true
+$panel.Location = New-Object System.Drawing.Point(942, 120)
+$panel.Size = New-Object System.Drawing.Size(360, 620)
+$panel.AutoScroll = $false
 $panel.Anchor = "Top,Bottom,Right"
 $panel.BackColor = [System.Drawing.Color]::White
 $panel.BorderStyle = [System.Windows.Forms.BorderStyle]::FixedSingle
@@ -379,76 +379,84 @@ $selInfo = New-Object System.Windows.Forms.Label
 $selInfo.Text = "Select a profile"
 $selInfo.ForeColor = $muted
 $selInfo.Location = New-Object System.Drawing.Point(16, 44)
-$selInfo.Size = New-Object System.Drawing.Size(298, 36)
+$selInfo.Size = New-Object System.Drawing.Size(328, 38)
 $panel.Controls.Add($selInfo)
 
-Add-PanelLabel "Profile Name" 86 | Out-Null
+Add-PanelLabel "Profile Name" 84 | Out-Null
 $nameBox = New-Object System.Windows.Forms.TextBox
-$nameBox.Location = New-Object System.Drawing.Point(16, 110)
-$nameBox.Size = New-Object System.Drawing.Size(298, 30)
+$nameBox.Location = New-Object System.Drawing.Point(16, 106)
+$nameBox.Size = New-Object System.Drawing.Size(328, 30)
 $panel.Controls.Add($nameBox)
 
-Add-PanelLabel "Subscription (type your own)" 150 | Out-Null
+Add-PanelLabel "Subscription (type your own)" 144 | Out-Null
 $subBox = New-Object System.Windows.Forms.ComboBox
-$subBox.Location = New-Object System.Drawing.Point(16, 174)
-$subBox.Size = New-Object System.Drawing.Size(298, 30)
+$subBox.Location = New-Object System.Drawing.Point(16, 166)
+$subBox.Size = New-Object System.Drawing.Size(328, 30)
 $subBox.DropDownStyle = [System.Windows.Forms.ComboBoxStyle]::DropDown
 $script:Options.Subscriptions | ForEach-Object { [void]$subBox.Items.Add($_) }
 $panel.Controls.Add($subBox)
 
-Add-PanelLabel "Status / Mark" 214 | Out-Null
+Add-PanelLabel "Status / Mark" 204 | Out-Null
 $statusBox = New-Object System.Windows.Forms.ComboBox
-$statusBox.Location = New-Object System.Drawing.Point(16, 238)
-$statusBox.Size = New-Object System.Drawing.Size(298, 30)
+$statusBox.Location = New-Object System.Drawing.Point(16, 226)
+$statusBox.Size = New-Object System.Drawing.Size(328, 30)
 $statusBox.DropDownStyle = [System.Windows.Forms.ComboBoxStyle]::DropDown
 $script:Options.Statuses | ForEach-Object { [void]$statusBox.Items.Add($_) }
 $panel.Controls.Add($statusBox)
 
-Add-PanelLabel "Note / Review" 278 | Out-Null
+Add-PanelLabel "Note / Review" 264 | Out-Null
 $noteBox = New-Object System.Windows.Forms.TextBox
-$noteBox.Location = New-Object System.Drawing.Point(16, 302)
-$noteBox.Size = New-Object System.Drawing.Size(298, 64)
+$noteBox.Location = New-Object System.Drawing.Point(16, 286)
+$noteBox.Size = New-Object System.Drawing.Size(328, 52)
 $noteBox.Multiline = $true
 $noteBox.ScrollBars = [System.Windows.Forms.ScrollBars]::Vertical
 $panel.Controls.Add($noteBox)
 
-Add-PanelLabel "Password" 378 | Out-Null
+Add-PanelLabel "Password" 346 | Out-Null
 $passBox = New-Object System.Windows.Forms.TextBox
-$passBox.Location = New-Object System.Drawing.Point(16, 402)
-$passBox.Size = New-Object System.Drawing.Size(196, 30)
+$passBox.Location = New-Object System.Drawing.Point(16, 368)
+$passBox.Size = New-Object System.Drawing.Size(204, 30)
 $passBox.UseSystemPasswordChar = $true
 $panel.Controls.Add($passBox)
-$showPassBtn = New-Button "Show" 220 402 44 $false
-$showPassBtn.Size = New-Object System.Drawing.Size(44, 30)
+$showPassBtn = New-Button "Show" 228 368 56 $false
+$showPassBtn.Size = New-Object System.Drawing.Size(56, 30)
 $panel.Controls.Add($showPassBtn)
-$copyPassBtn = New-Button "Copy" 270 402 44 $false
-$copyPassBtn.Size = New-Object System.Drawing.Size(44, 30)
+$copyPassBtn = New-Button "Copy" 290 368 54 $false
+$copyPassBtn.Size = New-Object System.Drawing.Size(54, 30)
 $panel.Controls.Add($copyPassBtn)
 
-Add-PanelLabel "Authenticator / 2FA Secret" 442 | Out-Null
+Add-PanelLabel "Authenticator / 2FA Secret" 406 | Out-Null
 $authBox = New-Object System.Windows.Forms.TextBox
-$authBox.Location = New-Object System.Drawing.Point(16, 466)
-$authBox.Size = New-Object System.Drawing.Size(298, 30)
+$authBox.Location = New-Object System.Drawing.Point(16, 428)
+$authBox.Size = New-Object System.Drawing.Size(328, 30)
 $panel.Controls.Add($authBox)
 
-Add-PanelLabel "Backup Codes" 506 | Out-Null
+Add-PanelLabel "Backup Codes" 466 | Out-Null
 $backupBox = New-Object System.Windows.Forms.TextBox
-$backupBox.Location = New-Object System.Drawing.Point(16, 530)
-$backupBox.Size = New-Object System.Drawing.Size(298, 64)
+$backupBox.Location = New-Object System.Drawing.Point(16, 488)
+$backupBox.Size = New-Object System.Drawing.Size(328, 56)
 $backupBox.Multiline = $true
 $backupBox.ScrollBars = [System.Windows.Forms.ScrollBars]::Vertical
 $panel.Controls.Add($backupBox)
 
-$saveBtn = New-Button "Save" 16 606 298 $true
-$saveBtn.Size = New-Object System.Drawing.Size(298, 40)
+$saveBtn = New-Button "Save" 16 558 328 $true
+$saveBtn.Size = New-Object System.Drawing.Size(328, 40)
 $panel.Controls.Add($saveBtn)
 
 $panelHint = New-Object System.Windows.Forms.Label
 $panelHint.Text = "Name also changes inside Chrome. Close Chrome before renaming. Password, 2FA and backup codes are encrypted for this Windows user."
 $panelHint.ForeColor = $muted
-$panelHint.Location = New-Object System.Drawing.Point(16, 654)
-$panelHint.Size = New-Object System.Drawing.Size(298, 36)
+$panelHint.Location = New-Object System.Drawing.Point(16, 606)
+$panelHint.Size = New-Object System.Drawing.Size(328, 36)
 $panel.Controls.Add($panelHint)
+
+
+foreach ($ctl in @($nameBox, $subBox, $statusBox, $noteBox, $authBox, $backupBox, $saveBtn, $selInfo, $panelHint)) {
+    $ctl.Anchor = "Top,Left,Right"
+}
+$showPassBtn.Anchor = "Top,Right"
+$copyPassBtn.Anchor = "Top,Right"
+$passBox.Anchor = "Top,Left,Right"
 
 $statusLabel = New-Object System.Windows.Forms.Label
 $statusLabel.Location = New-Object System.Drawing.Point(18, 752)
