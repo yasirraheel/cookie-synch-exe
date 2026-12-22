@@ -1,4 +1,4 @@
-# Chrome Profile Picker v11 - 22 Dec 2026
+# Chrome Profile Picker v12 - 22 Dec 2026
 # HD DPI aware UI, profile edit (name, subscription, status, note)
 
 # --- DPI awareness so the UI stays sharp ---
@@ -355,8 +355,9 @@ $grid.SelectionMode = [System.Windows.Forms.DataGridViewSelectionMode]::FullRowS
 $grid.MultiSelect = $false
 $grid.AutoSizeColumnsMode = [System.Windows.Forms.DataGridViewAutoSizeColumnsMode]::Fill
 $grid.ScrollBars = [System.Windows.Forms.ScrollBars]::Vertical
-$grid.ColumnHeadersHeight = 36
-$grid.RowTemplate.Height = 32
+$grid.ColumnHeadersHeight = 38
+$grid.RowTemplate.Height = 34
+$grid.DefaultCellStyle.Padding = New-Object System.Windows.Forms.Padding(6, 0, 6, 0)
 $grid.Font = New-Object System.Drawing.Font("Segoe UI", 10)
 $grid.ColumnHeadersDefaultCellStyle.Font = New-Object System.Drawing.Font("Segoe UI", 10.5, [System.Drawing.FontStyle]::Bold)
 $grid.ColumnHeadersDefaultCellStyle.BackColor = [System.Drawing.Color]::FromArgb(241, 243, 244)
@@ -494,14 +495,15 @@ function Show-Profiles {
         if ($q -and -not $hay.Contains($q)) { continue }
         $idx = $grid.Rows.Add($p.Email, $p.ProfileName, $p.AccountName, $p.Subscription, $p.Status, $p.Note, $p.Folder)
         $grid.Rows[$idx].Tag = $p
-        if ($p.Status -eq "Sold") {
-            $grid.Rows[$idx].DefaultCellStyle.BackColor = [System.Drawing.Color]::FromArgb(252, 232, 230)
-        } elseif ($p.Status -eq "Available") {
-            $grid.Rows[$idx].DefaultCellStyle.BackColor = [System.Drawing.Color]::FromArgb(230, 244, 234)
-        } elseif ($p.Status -eq "Personal") {
-            $grid.Rows[$idx].DefaultCellStyle.BackColor = [System.Drawing.Color]::FromArgb(232, 234, 246)
-        } elseif ($p.Status -eq "Reserved") {
-            $grid.Rows[$idx].DefaultCellStyle.BackColor = [System.Drawing.Color]::FromArgb(254, 247, 224)
+        $darkMode = ($script:Options.Theme -eq "Dark")
+        $rowBg = $null
+        if ($p.Status -eq "Sold") { $rowBg = if ($darkMode) { [System.Drawing.Color]::FromArgb(74, 35, 35) } else { [System.Drawing.Color]::FromArgb(252, 232, 230) } }
+        elseif ($p.Status -eq "Available") { $rowBg = if ($darkMode) { [System.Drawing.Color]::FromArgb(30, 60, 40) } else { [System.Drawing.Color]::FromArgb(230, 244, 234) } }
+        elseif ($p.Status -eq "Personal") { $rowBg = if ($darkMode) { [System.Drawing.Color]::FromArgb(40, 44, 74) } else { [System.Drawing.Color]::FromArgb(232, 234, 246) } }
+        elseif ($p.Status -eq "Reserved") { $rowBg = if ($darkMode) { [System.Drawing.Color]::FromArgb(74, 62, 25) } else { [System.Drawing.Color]::FromArgb(254, 247, 224) } }
+        if ($rowBg) {
+            $grid.Rows[$idx].DefaultCellStyle.BackColor = $rowBg
+            $grid.Rows[$idx].DefaultCellStyle.ForeColor = if ($darkMode) { [System.Drawing.Color]::FromArgb(232, 234, 237) } else { [System.Drawing.Color]::FromArgb(32, 33, 36) }
         }
         $shown++
     }
@@ -673,6 +675,10 @@ function Apply-Theme {
     foreach ($wb in @($search, $nameBox, $subBox, $statusBox, $noteBox, $authBox, $backupBox)) {
         $wb.Background = $wpfBg; $wb.Foreground = $wpfFg
         $wb.CaretBrush = $wpfFg
+    }
+    if ($darkMode) {
+        $comboFg = New-Object System.Windows.Media.SolidColorBrush([System.Windows.Media.Color]::FromArgb(255, 32, 33, 36))
+        $subBox.Foreground = $comboFg; $statusBox.Foreground = $comboFg
     }
     foreach ($b in @($refreshBtn, $themeBtn, $showPassBtn, $copyPassBtn)) {
         $b.BackColor = $surface; $b.ForeColor = $text; $b.FlatAppearance.BorderColor = $border
